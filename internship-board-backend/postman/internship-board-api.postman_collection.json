@@ -1,0 +1,109 @@
+{
+  "info": {
+    "name": "Internship Board REST API",
+    "description": "Postman collection for testing all CRUD, pagination, search, filter, validation, and error-handling endpoints of the Internship Board Backend.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health"
+      }
+    },
+    {
+      "name": "2. GET All Internships (Default Pagination)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/internships?page=1&limit=10"
+      }
+    },
+    {
+      "name": "3. GET Internships with Search & Domain Filter",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/internships?search=Developer&domain=Web%20Development&page=1&limit=5"
+      }
+    },
+    {
+      "name": "4. GET Internship By ID",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/internships/1"
+      }
+    },
+    {
+      "name": "5. POST Create Internship",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Frontend Developer Intern\",\n  \"company\": \"TechNova Solutions\",\n  \"domain\": \"Web Development\",\n  \"location\": \"Bengaluru\",\n  \"stipend\": 15000,\n  \"duration\": \"3 Months\",\n  \"description\": \"Work on responsive web interfaces and integrate REST APIs using vanilla JavaScript.\",\n  \"skills\": [\"HTML\", \"CSS\", \"JavaScript\", \"REST APIs\"]\n}"
+        },
+        "url": "{{baseUrl}}/api/internships"
+      }
+    },
+    {
+      "name": "6. PUT Update Internship",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Senior Frontend Developer Intern\",\n  \"company\": \"TechNova Solutions\",\n  \"domain\": \"Web Development\",\n  \"location\": \"Remote\",\n  \"stipend\": 18000,\n  \"duration\": \"6 Months\",\n  \"description\": \"Develop and optimize responsive web applications and API integrations.\",\n  \"skills\": [\"HTML\", \"CSS\", \"JavaScript\", \"Git\"]\n}"
+        },
+        "url": "{{baseUrl}}/api/internships/1"
+      }
+    },
+    {
+      "name": "7. DELETE Internship",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/internships/1"
+      }
+    },
+    {
+      "name": "8. Test Validation Error (Missing Title)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"company\": \"TechNova Solutions\",\n  \"domain\": \"Web Development\",\n  \"location\": \"Bengaluru\",\n  \"stipend\": 15000,\n  \"duration\": \"3 Months\",\n  \"description\": \"Missing title test case.\",\n  \"skills\": [\"HTML\", \"CSS\"]\n}"
+        },
+        "url": "{{baseUrl}}/api/internships"
+      }
+    },
+    {
+      "name": "9. Test Not Found Error (Non-Existing ID)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/internships/99999"
+      }
+    }
+  ]
+}
+

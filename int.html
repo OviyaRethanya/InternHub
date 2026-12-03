@@ -1,0 +1,250 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>InternHub | Internship Board</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Navigation Bar -->
+    <header class="navbar">
+        <div class="logo">
+            <span class="logo-icon">I</span>
+            InternHub
+        </div>
+
+        <nav aria-label="Main navigation">
+            <a href="#home">Home</a>
+            <a href="#internships">Internships</a>
+            <a href="#about">About</a>
+        </nav>
+
+        <a href="#internships" class="nav-btn">Explore Jobs</a>
+    </header>
+
+    <!-- Hero Section -->
+    <main id="home">
+
+        <section class="hero">
+
+            <div class="hero-content">
+
+                <span class="tag">YOUR CAREER STARTS HERE</span>
+
+                <h1>
+                    Find Your Dream
+                    <span>Internship</span>
+                </h1>
+
+                <p>
+                    Discover exciting internship opportunities,
+                    develop your skills and take the first step
+                    towards your dream career.
+                </p>
+
+                <a href="#internships" class="primary-btn">
+                    Explore Internships →
+                </a>
+
+                <div class="hero-stats">
+                    <div>
+                        <h3>500+</h3>
+                        <p>Opportunities</p>
+                    </div>
+
+                    <div>
+                        <h3>100+</h3>
+                        <p>Companies</p>
+                    </div>
+
+                    <div>
+                        <h3>20+</h3>
+                        <p>Domains</p>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="hero-image">
+                <div class="floating-card">
+                    <span>🎯</span>
+                    <div>
+                        <h4>Career Opportunities</h4>
+                        <p>Build your future today</p>
+                    </div>
+                </div>
+
+                <div class="hero-illustration">
+                    💼
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Internship Section -->
+        <section class="internship-section" id="internships">
+
+            <div class="section-heading">
+                <span class="tag">OPPORTUNITIES</span>
+
+                <h2>Explore Internships</h2>
+
+                <p>
+                    Find the right opportunity to learn,
+                    grow and build your career.
+                </p>
+            </div>
+
+            <!-- Search and Filter -->
+            <div class="filter-container">
+
+                <div class="search-box">
+                    <label for="searchInput">Search internships</label>
+
+                    <input
+                        type="search"
+                        id="searchInput"
+                        placeholder="Search by title, company or skill..."
+                    >
+                </div>
+
+                <div class="filter-box">
+                    <label for="domainFilter">Select Domain</label>
+
+                    <select id="domainFilter">
+                        <option value="all">All Domains</option>
+                        <option value="Web Development">Web Development</option>
+                        <option value="Python">Python</option>
+                        <option value="Data Science">Data Science</option>
+                        <option value="UI/UX Design">UI/UX Design</option>
+                        <option value="Java">Java</option>
+                        <option value="Digital Marketing">Digital Marketing</option>
+                        <option value="Cyber Security">Cyber Security</option>
+                    </select>
+                </div>
+
+                <div class="filter-box">
+                    <label for="locationFilter">Location</label>
+
+                    <select id="locationFilter">
+                        <option value="all">All Locations</option>
+                        <option value="Remote">Remote</option>
+                        <option value="Chennai">Chennai</option>
+                        <option value="Bangalore">Bangalore</option>
+                        <option value="Hyderabad">Hyderabad</option>
+                        <option value="Mumbai">Mumbai</option>
+                    </select>
+                </div>
+
+                <button type="button" id="clearBtn" class="clear-btn">
+                    Clear Filters
+                </button>
+
+            </div>
+
+            <!-- Result Information -->
+            <div class="result-header">
+                <h3>Available Opportunities</h3>
+
+                <p id="resultCount" aria-live="polite">
+                    Loading internships...
+                </p>
+            </div>
+
+            <!-- Internship Cards -->
+            <div
+                class="internship-grid"
+                id="internshipList"
+                aria-live="polite"
+            >
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="message-box" hidden>
+                <div class="message-icon">🔍</div>
+                <h3>No Internships Found</h3>
+                <p>
+                    Try changing your search or selecting
+                    another domain.
+                </p>
+
+                <button type="button" id="resetBtn">
+                    Reset Search
+                </button>
+            </div>
+
+            <!-- Error State -->
+            <div id="errorState" class="message-box error-box" hidden>
+                <div class="message-icon">⚠️</div>
+                <h3>Something Went Wrong</h3>
+                <p>Unable to display internship information.</p>
+
+                <button type="button" id="retryBtn">
+                    Try Again
+                </button>
+            </div>
+
+        </section>
+
+        <!-- About Section -->
+        <section class="about-section" id="about">
+
+            <div>
+                <span class="tag">ABOUT INTERNHUB</span>
+
+                <h2>Start Learning. Start Growing.</h2>
+
+                <p>
+                    InternHub helps students discover internship
+                    opportunities across different industries.
+                    Our platform makes searching and filtering
+                    opportunities simple and accessible.
+                </p>
+            </div>
+
+            <div class="about-cards">
+                <div class="about-card">
+                    <span>🚀</span>
+                    <h3>Learn Skills</h3>
+                    <p>Gain practical experience.</p>
+                </div>
+
+                <div class="about-card">
+                    <span>🌟</span>
+                    <h3>Build Career</h3>
+                    <p>Explore professional opportunities.</p>
+                </div>
+
+                <div class="about-card">
+                    <span>💡</span>
+                    <h3>Grow Yourself</h3>
+                    <p>Improve your knowledge.</p>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <h3>InternHub</h3>
+
+        <p>
+            © 2026 InternHub. All rights reserved.
+        </p>
+
+        <p>Designed for students and future professionals.</p>
+    </footer>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
