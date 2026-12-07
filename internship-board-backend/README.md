@@ -23,7 +23,9 @@ The **Internship Board Backend** is a complete, beginner-friendly RESTful API bu
 - **Express.js** – Web framework for building REST APIs
 - **SQLite** – Lightweight file-based relational database
 - **better-sqlite3** – Fast, synchronous SQLite driver for Node.js
-- **CORS** – Enables Cross-Origin Resource Sharing for frontend integration
+- **Helmet** – Sets secure HTTP response headers
+- **express-rate-limit** – Protects API endpoints from abuse and brute-force bursts
+- **CORS** – Configured Cross-Origin Resource Sharing for frontend integration
 - **Nodemon** – Development utility that restarts the server on code changes
 - **Postman** – API client for testing all endpoints
 
@@ -39,14 +41,19 @@ internship-board-backend/
 │   └── internships.db         # Auto-generated SQLite database file (gitignored)
 │
 ├── routes/
-│   └── internships.js         # Express routes for /api/internships
+│   ├── internships.js         # Express routes for /api/internships
+│   └── applications.js        # Express routes for /api/applications
 │
 ├── controllers/
-│   └── internshipController.js # Business logic and parameterized SQL queries
+│   ├── internshipController.js  # CRUD, pagination, search, and filters
+│   └── applicationController.js # Create and list internship applications
 │
 ├── middleware/
+│   ├── security.js            # Helmet, configured CORS, and rate limiters
+│   ├── sanitize.js            # Input text sanitization helper
 │   ├── errorHandler.js        # AppError class, 404 handler, and centralized error handler
-│   └── validateInternship.js  # Request body and route ID validation helpers
+│   ├── validateInternship.js  # Internship payload and route ID validation
+│   └── validateApplication.js # Application payload validation
 │
 ├── data/
 │   └── seed.js                # Idempotent seed script with 12 sample internships
@@ -78,6 +85,19 @@ Table name: **`internships`**
 | `description`| `TEXT`    | `NOT NULL`                                | Role summary and responsibilities  |
 | `skills`     | `TEXT`    | `NOT NULL`                                | JSON array string of skills        |
 | `created_at` | `DATETIME`| `DEFAULT CURRENT_TIMESTAMP`               | Record creation timestamp          |
+
+Table name: **`applications`**
+
+| Column           | Type       | Constraints                                                | Description                          |
+| ---------------- | ---------- | ---------------------------------------------------------- | ------------------------------------ |
+| `id`             | `INTEGER`  | `PRIMARY KEY AUTOINCREMENT`                                | Unique application identifier        |
+| `internship_id`  | `INTEGER`  | `NOT NULL, FOREIGN KEY -> internships(id) ON DELETE CASCADE`| Selected internship ID              |
+| `applicant_name` | `TEXT`     | `NOT NULL`                                                 | Applicant full name                  |
+| `email`          | `TEXT`     | `NOT NULL`                                                 | Applicant email address              |
+| `phone`          | `TEXT`     | `NOT NULL`                                                 | Applicant phone number               |
+| `education`      | `TEXT`     | `NOT NULL`                                                 | Applicant education background       |
+| `skills`         | `TEXT`     | `NOT NULL`                                                 | JSON array string of applicant skills|
+| `created_at`     | `DATETIME` | `DEFAULT CURRENT_TIMESTAMP`                                | Submission timestamp                 |
 
 ---
 
@@ -557,26 +577,31 @@ function renderInternships(internships, pagination) {
 document.addEventListener('DOMContentLoaded', () => loadInternships());
 ```
 
-### Example: Submitting a New Internship from Frontend
+### Example: Submitting an Internship Application (`POST /api/applications`)
 
 ```javascript
-async function createInternship(formDataObject) {
-  const response = await fetch('http://localhost:5000/api/internships', {
+async function submitApplication(applicationData) {
+  const response = await fetch('http://localhost:5000/api/applications', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(formDataObject)
+    body: JSON.stringify(applicationData)
   });
 
   const result = await response.json();
-  if (!response.ok) {
-    alert(result.message);
-    return;
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || 'Application submission failed');
   }
 
-  alert(result.message);
-  loadInternships(); // Refresh list from backend
+  return result.data;
 }
 ```
+
+### Task 4 Security Controls
+
+- **Helmet:** Adds secure HTTP response headers across all routes.
+- **Rate Limiting (`express-rate-limit`):** `100` requests per 15 minutes on `/api/*`, and `15` submissions per 15 minutes on `POST /api/applications`.
+- **CORS Allowlist:** Configured for local frontend origins (`localhost` / `127.0.0.1` dev ports and `ALLOWED_ORIGINS` env variable).
+- **Input Sanitization & Validation:** Strips control characters and `<`/`>` tags, enforces `50kb` JSON body limit, validates all internship/application fields, and uses parameterized SQLite queries throughout.
 
 ---
 

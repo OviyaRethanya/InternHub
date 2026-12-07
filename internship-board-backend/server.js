@@ -1,7 +1,12 @@
 const express = require('express');
-const cors = require('cors');
 const { db, initializeDatabase } = require('./database/db');
 const internshipRoutes = require('./routes/internships');
+const applicationRoutes = require('./routes/applications');
+const {
+  helmetMiddleware,
+  corsMiddleware,
+  apiLimiter
+} = require('./middleware/security');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -10,9 +15,13 @@ const PORT = process.env.PORT || 5000;
 // Initialize SQLite database schema on startup
 initializeDatabase();
 
-// Core middleware
-app.use(cors());
-app.use(express.json());
+// Security & core middleware
+app.use(helmetMiddleware);
+app.use(corsMiddleware);
+app.use(express.json({ limit: '50kb' }));
+
+// Apply rate limiting to all /api endpoints
+app.use('/api', apiLimiter);
 
 // Health-check endpoint
 app.get('/api/health', (req, res, next) => {
@@ -34,8 +43,9 @@ app.get('/api/health', (req, res, next) => {
   }
 });
 
-// Internship REST API routes
+// Internship and Application REST API routes
 app.use('/api/internships', internshipRoutes);
+app.use('/api/applications', applicationRoutes);
 
 // 404 handler for unknown routes
 app.use(notFoundHandler);
@@ -43,14 +53,16 @@ app.use(notFoundHandler);
 // Centralized error handler
 app.use(errorHandler);
 
-// Start server only when executed directly (allows importing `app` in tests if needed)
+// Start server only when executed directly (allows importing `app` in tests)
 if (require.main === module) {
   const server = app.listen(PORT, () => {
     console.log('==============================================');
     console.log(' Internship Board REST API Server');
-    console.log(` Server running at: http://localhost:${PORT}`);
-    console.log(` Health check:      http://localhost:${PORT}/api/health`);
-    console.log(` Internships API:   http://localhost:${PORT}/api/internships`);
+    console.log(` Server running at:  http://localhost:${PORT}`);
+    console.log(` Health check:       http://localhost:${PORT}/api/health`);
+    console.log(` Internships API:    http://localhost:${PORT}/api/internships`);
+    console.log(` Applications API:   http://localhost:${PORT}/api/applications`);
+    console.log(' Security enabled:   Helmet, CORS, Rate Limiting');
     console.log('==============================================');
   });
 
@@ -69,4 +81,3 @@ if (require.main === module) {
 }
 
 module.exports = app;
-

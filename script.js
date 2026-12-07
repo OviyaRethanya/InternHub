@@ -1,902 +1,588 @@
-
 // ======================================
-// 1. INTERNSHIP DATA
+// 1. API CONFIGURATION & STATE
 // ======================================
 
-const internships = [
+const API_BASE_URL = "http://localhost:5000/api";
+const ITEMS_PER_PAGE = 9;
 
-    {
-        id: 1,
-        title: "Frontend Developer Intern",
-        company: "Google",
-        domain: "Web Development",
-        location: "Bangalore",
-        duration: "3 Months",
-        stipend: "₹15,000/month",
-        skills: "HTML, CSS, JavaScript",
-        description: "Work on modern web applications and develop responsive user interfaces.",
-        icon: "G"
-    },
-
-    {
-        id: 2,
-        title: "Python Developer Intern",
-        company: "Infosys",
-        domain: "Python",
-        location: "Chennai",
-        duration: "6 Months",
-        stipend: "₹12,000/month",
-        skills: "Python, Django, SQL",
-        description: "Learn Python programming and develop backend applications.",
-        icon: "I"
-    },
-
-    {
-        id: 3,
-        title: "Data Science Intern",
-        company: "Microsoft",
-        domain: "Data Science",
-        location: "Hyderabad",
-        duration: "4 Months",
-        stipend: "₹20,000/month",
-        skills: "Python, ML, Statistics",
-        description: "Analyze datasets and explore machine learning techniques.",
-        icon: "M"
-    },
-
-    {
-        id: 4,
-        title: "UI/UX Design Intern",
-        company: "Adobe",
-        domain: "UI/UX Design",
-        location: "Remote",
-        duration: "3 Months",
-        stipend: "₹10,000/month",
-        skills: "Figma, Design, Creativity",
-        description: "Design user-friendly interfaces and improve user experience.",
-        icon: "A"
-    },
-
-    {
-        id: 5,
-        title: "Java Developer Intern",
-        company: "TCS",
-        domain: "Java",
-        location: "Mumbai",
-        duration: "6 Months",
-        stipend: "₹14,000/month",
-        skills: "Java, OOP, MySQL",
-        description: "Develop Java applications and work with database systems.",
-        icon: "T"
-    },
-
-    {
-        id: 6,
-        title: "Digital Marketing Intern",
-        company: "Wipro",
-        domain: "Digital Marketing",
-        location: "Chennai",
-        duration: "2 Months",
-        stipend: "₹8,000/month",
-        skills: "SEO, Social Media, Content",
-        description: "Learn digital marketing strategies and online promotion.",
-        icon: "W"
-    },
-
-    {
-        id: 7,
-        title: "Cyber Security Intern",
-        company: "IBM",
-        domain: "Cyber Security",
-        location: "Bangalore",
-        duration: "4 Months",
-        stipend: "₹18,000/month",
-        skills: "Networking, Security, Linux",
-        description: "Explore cybersecurity concepts and security practices.",
-        icon: "I"
-    },
-
-    {
-        id: 8,
-        title: "React Developer Intern",
-        company: "Amazon",
-        domain: "Web Development",
-        location: "Remote",
-        duration: "3 Months",
-        stipend: "₹16,000/month",
-        skills: "HTML, CSS, React",
-        description: "Build interactive web applications using modern frontend tools.",
-        icon: "A"
-    },
-
-    {
-        id: 9,
-        title: "Machine Learning Intern",
-        company: "Accenture",
-        domain: "Data Science",
-        location: "Hyderabad",
-        duration: "5 Months",
-        stipend: "₹17,000/month",
-        skills: "Python, ML, Data Analysis",
-        description: "Explore machine learning models and practical data applications.",
-        icon: "A"
-    }
-
-];
-
+let currentPage = 1;
+let totalPages = 1;
+let availableInternships = [];
+let searchDebounceTimer = null;
 
 // ======================================
 // 2. GET HTML ELEMENTS
 // ======================================
 
 const internshipList = document.getElementById("internshipList");
-
 const searchInput = document.getElementById("searchInput");
-
 const domainFilter = document.getElementById("domainFilter");
-
 const locationFilter = document.getElementById("locationFilter");
-
 const clearBtn = document.getElementById("clearBtn");
-
 const resetBtn = document.getElementById("resetBtn");
-
 const retryBtn = document.getElementById("retryBtn");
-
 const resultCount = document.getElementById("resultCount");
-
+const loadingState = document.getElementById("loadingState");
 const emptyState = document.getElementById("emptyState");
-
 const errorState = document.getElementById("errorState");
+const errorMessage = document.getElementById("errorMessage");
 
+const paginationControls = document.getElementById("paginationControls");
+const prevPageBtn = document.getElementById("prevPageBtn");
+const nextPageBtn = document.getElementById("nextPageBtn");
+const pageInfo = document.getElementById("pageInfo");
+
+// Application Form Elements
+const applicationForm = document.getElementById("applicationForm");
+const internshipSelect = document.getElementById("internshipSelect");
+const applicantName = document.getElementById("applicantName");
+const applicantEmail = document.getElementById("applicantEmail");
+const applicantPhone = document.getElementById("applicantPhone");
+const applicantEducation = document.getElementById("applicantEducation");
+const applicantSkills = document.getElementById("applicantSkills");
+const submitApplicationBtn = document.getElementById("submitApplicationBtn");
+const resetFormBtn = document.getElementById("resetFormBtn");
+const formSuccess = document.getElementById("formSuccess");
+const formError = document.getElementById("formError");
 
 // ======================================
-// 3. DISPLAY INTERNSHIP CARDS
+// 3. UI STATE HELPERS
 // ======================================
+
+function showLoadingState() {
+    loadingState.hidden = false;
+    internshipList.innerHTML = "";
+    emptyState.hidden = true;
+    errorState.hidden = true;
+    paginationControls.hidden = true;
+    resultCount.textContent = "Loading internships...";
+}
+
+function showEmptyState() {
+    loadingState.hidden = true;
+    internshipList.innerHTML = "";
+    errorState.hidden = true;
+    emptyState.hidden = false;
+    paginationControls.hidden = true;
+    resultCount.textContent = "0 internship(s) found";
+}
+
+function showErrorState(message) {
+    loadingState.hidden = true;
+    internshipList.innerHTML = "";
+    emptyState.hidden = true;
+    errorState.hidden = false;
+    paginationControls.hidden = true;
+    errorMessage.textContent =
+        message || "Unable to load internships. Please ensure the backend server is running.";
+    resultCount.textContent = "Unable to load internships";
+}
+
+function formatStipend(stipend) {
+    const numeric = Number(stipend);
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+        return "Unpaid";
+    }
+    return `₹${numeric.toLocaleString("en-IN")}/month`;
+}
+
+function formatSkillsText(skills) {
+    if (Array.isArray(skills)) {
+        return skills.join(", ");
+    }
+    return typeof skills === "string" ? skills : "";
+}
+
+// ======================================
+// 4. DISPLAY INTERNSHIP CARDS (SAFE DOM)
+// ======================================
+
+function createDetailBadge(icon, text) {
+    const span = document.createElement("span");
+    span.className = "detail-item";
+    span.textContent = `${icon} ${text}`;
+    return span;
+}
 
 function displayInternships(data) {
-
+    loadingState.hidden = true;
+    emptyState.hidden = true;
+    errorState.hidden = true;
     internshipList.innerHTML = "";
 
-    data.forEach(function(internship) {
-
+    data.forEach(function (internship) {
         const card = document.createElement("article");
-
         card.className = "internship-card";
 
-        card.innerHTML = `
+        // Card Top (Logo + Badge)
+        const cardTop = document.createElement("div");
+        cardTop.className = "card-top";
 
-            <div class="card-top">
+        const logo = document.createElement("div");
+        logo.className = "company-logo";
+        logo.textContent = internship.company
+            ? internship.company.trim().charAt(0).toUpperCase()
+            : "I";
 
-                <div class="company-logo">
-                    ${internship.icon}
-                </div>
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = "Internship";
 
-                <span class="badge">
-                    Internship
-                </span>
+        cardTop.appendChild(logo);
+        cardTop.appendChild(badge);
 
-            </div>
+        // Title, Company, Description
+        const titleEl = document.createElement("h3");
+        titleEl.textContent = internship.title;
 
-            <h3>${internship.title}</h3>
+        const companyEl = document.createElement("p");
+        companyEl.className = "company-name";
+        companyEl.textContent = internship.company;
 
-            <p class="company-name">
-                ${internship.company}
-            </p>
+        const descEl = document.createElement("p");
+        descEl.className = "card-description";
+        descEl.textContent = internship.description;
 
-            <p class="card-description">
-                ${internship.description}
-            </p>
+        // Details
+        const detailsDiv = document.createElement("div");
+        detailsDiv.className = "card-details";
+        detailsDiv.appendChild(createDetailBadge("📂", internship.domain));
+        detailsDiv.appendChild(createDetailBadge("📍", internship.location));
+        detailsDiv.appendChild(createDetailBadge("⏳", internship.duration));
+        detailsDiv.appendChild(createDetailBadge("💻", formatSkillsText(internship.skills)));
 
-            <div class="card-details">
+        // Card Bottom (Stipend + Apply Button)
+        const cardBottom = document.createElement("div");
+        cardBottom.className = "card-bottom";
 
-                <span class="detail-item">
-                    📂 ${internship.domain}
-                </span>
+        const stipendEl = document.createElement("span");
+        stipendEl.className = "stipend";
+        stipendEl.textContent = formatStipend(internship.stipend);
 
-                <span class="detail-item">
-                    📍 ${internship.location}
-                </span>
+        const applyBtn = document.createElement("button");
+        applyBtn.type = "button";
+        applyBtn.className = "apply-btn";
+        applyBtn.dataset.id = String(internship.id);
+        applyBtn.setAttribute(
+            "aria-label",
+            `Apply for ${internship.title} at ${internship.company}`
+        );
+        applyBtn.textContent = "Apply Now →";
 
-                <span class="detail-item">
-                    ⏳ ${internship.duration}
-                </span>
+        cardBottom.appendChild(stipendEl);
+        cardBottom.appendChild(applyBtn);
 
-                <span class="detail-item">
-                    💻 ${internship.skills}
-                </span>
-
-            </div>
-
-            <div class="card-bottom">
-
-                <span class="stipend">
-                    ${internship.stipend}
-                </span>
-
-                <button
-                    type="button"
-                    class="apply-btn"
-                    data-id="${internship.id}"
-                    aria-label="View application information for ${internship.title}"
-                >
-                    Apply Now →
-                </button>
-
-            </div>
-
-        `;
+        card.appendChild(cardTop);
+        card.appendChild(titleEl);
+        card.appendChild(companyEl);
+        card.appendChild(descEl);
+        card.appendChild(detailsDiv);
+        card.appendChild(cardBottom);
 
         internshipList.appendChild(card);
+    });
+}
 
+function updatePaginationUI(pagination) {
+    if (!pagination || pagination.totalPages <= 1) {
+        paginationControls.hidden = true;
+        return;
+    }
+
+    currentPage = pagination.currentPage;
+    totalPages = pagination.totalPages;
+
+    pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
+    prevPageBtn.disabled = currentPage <= 1;
+    nextPageBtn.disabled = currentPage >= totalPages;
+    paginationControls.hidden = false;
+}
+
+// ======================================
+// 5. FETCH INTERNSHIPS FROM BACKEND API
+// ======================================
+
+async function fetchInternships(page = 1) {
+    showLoadingState();
+
+    const params = new URLSearchParams({
+        page: String(page),
+        limit: String(ITEMS_PER_PAGE)
     });
 
-}
+    const searchValue = searchInput.value.trim();
+    const selectedDomain = domainFilter.value;
+    const selectedLocation = locationFilter.value;
 
+    if (searchValue.length > 0) {
+        params.append("search", searchValue);
+    }
 
-// ======================================
-// 4. SEARCH AND FILTER FUNCTION
-// ======================================
+    if (selectedDomain && selectedDomain !== "all") {
+        params.append("domain", selectedDomain);
+    }
 
-function filterInternships() {
+    if (selectedLocation && selectedLocation !== "all") {
+        params.append("location", selectedLocation);
+    }
 
     try {
+        const response = await fetch(`${API_BASE_URL}/internships?${params.toString()}`);
 
-        const searchValue =
-            searchInput.value.toLowerCase().trim();
+        let payload = null;
+        try {
+            payload = await response.json();
+        } catch {
+            throw new Error("Received an invalid response from the server.");
+        }
 
-        const selectedDomain =
-            domainFilter.value;
-
-        const selectedLocation =
-            locationFilter.value;
-
-
-        const filteredData = internships.filter(function(internship) {
-
-            const searchableText = [
-
-                internship.title,
-                internship.company,
-                internship.domain,
-                internship.location,
-                internship.skills
-
-            ].join(" ").toLowerCase();
-
-            const matchesSearch =
-                searchableText.includes(searchValue);
-
-            const matchesDomain =
-                selectedDomain === "all" ||
-                internship.domain === selectedDomain;
-
-            const matchesLocation =
-                selectedLocation === "all" ||
-                internship.location === selectedLocation;
-
-            return (
-                matchesSearch &&
-                matchesDomain &&
-                matchesLocation
+        if (!response.ok || !payload.success) {
+            throw new Error(
+                (payload && payload.message) || `Server returned status ${response.status}`
             );
+        }
 
+        const records = Array.isArray(payload.data) ? payload.data : [];
+        const pagination = payload.pagination || {
+            currentPage: 1,
+            totalRecords: records.length,
+            totalPages: 1
+        };
+
+        resultCount.textContent = `${pagination.totalRecords} internship(s) found`;
+
+        if (records.length === 0) {
+            showEmptyState();
+        } else {
+            displayInternships(records);
+            updatePaginationUI(pagination);
+        }
+    } catch (error) {
+        console.error("Failed to fetch internships:", error);
+        const friendlyMessage =
+            error.name === "TypeError"
+                ? "Cannot connect to http://localhost:5000. Please start the Express backend server and click Try Again."
+                : error.message;
+        showErrorState(friendlyMessage);
+    }
+}
+
+async function loadInternshipDropdownOptions() {
+    const previouslySelected = internshipSelect.value;
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/internships?page=1&limit=100`);
+        const payload = await response.json();
+
+        if (!response.ok || !payload.success || !Array.isArray(payload.data)) {
+            throw new Error("Unable to populate internship options");
+        }
+
+        availableInternships = payload.data;
+        internshipSelect.innerHTML = "";
+
+        const placeholderOption = document.createElement("option");
+        placeholderOption.value = "";
+        placeholderOption.textContent = "-- Select an internship --";
+        internshipSelect.appendChild(placeholderOption);
+
+        availableInternships.forEach(function (item) {
+            const option = document.createElement("option");
+            option.value = String(item.id);
+            option.textContent = `${item.title} — ${item.company} (${item.location})`;
+            internshipSelect.appendChild(option);
         });
 
-
-        // Update result count
-
-        resultCount.textContent =
-            `${filteredData.length} internship(s) found`;
-
-
-        // Hide error message
-
-        errorState.hidden = true;
-
-
-        // Check empty results
-
-        if (filteredData.length === 0) {
-
-            internshipList.innerHTML = "";
-
-            emptyState.hidden = false;
-
+        if (previouslySelected) {
+            internshipSelect.value = previouslySelected;
         }
-
-        else {
-
-            emptyState.hidden = true;
-
-            displayInternships(filteredData);
-
-        }
-
+    } catch (error) {
+        console.error("Dropdown load error:", error);
+        internshipSelect.innerHTML = "";
+        const fallbackOption = document.createElement("option");
+        fallbackOption.value = "";
+        fallbackOption.textContent = "-- Unable to load internships (retry above) --";
+        internshipSelect.appendChild(fallbackOption);
     }
-
-    catch(error) {
-
-        console.error("Error:", error);
-
-        showError();
-
-    }
-
 }
 
-
 // ======================================
-// 5. ERROR HANDLING
-// ======================================
-
-function showError() {
-
-    internshipList.innerHTML = "";
-
-    emptyState.hidden = true;
-
-    errorState.hidden = false;
-
-    resultCount.textContent =
-        "Unable to load internships";
-
-}
-
-
-// ======================================
-// 6. CLEAR FILTERS
+// 6. CLEAR FILTERS & APPLY BUTTON HANDLER
 // ======================================
 
 function clearFilters() {
-
     searchInput.value = "";
-
     domainFilter.value = "all";
-
     locationFilter.value = "all";
-
-    filterInternships();
-
+    currentPage = 1;
+    fetchInternships(1);
 }
 
-
-// ======================================
-// 7. APPLY BUTTON
-// ======================================
-
-internshipList.addEventListener("click", function(event) {
-
+internshipList.addEventListener("click", function (event) {
     const button = event.target.closest(".apply-btn");
-
     if (!button) return;
 
-    const internshipId = Number(button.dataset.id);
-
-    const selectedInternship = internships.find(
-        internship => internship.id === internshipId
-    );
-
-    if (selectedInternship) {
-
-        alert(
-            "You selected: " +
-            selectedInternship.title +
-            "\nCompany: " +
-            selectedInternship.company +
-            "\n\nThis is a demo project. Connect a real application page to accept applications."
-        );
-
+    const selectedId = button.dataset.id;
+    if (selectedId) {
+        internshipSelect.value = selectedId;
+        clearFieldError(internshipSelect, "internshipError");
     }
 
+    document.getElementById("apply").scrollIntoView({ behavior: "smooth" });
+    setTimeout(function () {
+        applicantName.focus();
+    }, 300);
 });
 
+// ======================================
+// 7. APPLICATION FORM VALIDATION & SUBMIT
+// ======================================
+
+function setFieldError(inputEl, errorElId, message) {
+    const errorEl = document.getElementById(errorElId);
+    if (message) {
+        inputEl.classList.add("input-invalid");
+        inputEl.setAttribute("aria-invalid", "true");
+        errorEl.textContent = message;
+        return false;
+    }
+
+    inputEl.classList.remove("input-invalid");
+    inputEl.removeAttribute("aria-invalid");
+    errorEl.textContent = "";
+    return true;
+}
+
+function clearFieldError(inputEl, errorElId) {
+    setFieldError(inputEl, errorElId, "");
+}
+
+function validateInternshipField() {
+    const value = internshipSelect.value.trim();
+    if (!/^[1-9]\d*$/.test(value)) {
+        return setFieldError(internshipSelect, "internshipError", "Please select an internship.");
+    }
+    return setFieldError(internshipSelect, "internshipError", "");
+}
+
+function validateNameField() {
+    const value = applicantName.value.trim();
+    if (value.length < 2 || value.length > 100) {
+        return setFieldError(
+            applicantName,
+            "nameError",
+            "Full name must be between 2 and 100 characters."
+        );
+    }
+    return setFieldError(applicantName, "nameError", "");
+}
+
+function validateEmailField() {
+    const value = applicantEmail.value.trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    if (!emailRegex.test(value)) {
+        return setFieldError(
+            applicantEmail,
+            "emailError",
+            "Please enter a valid email address (e.g. name@example.com)."
+        );
+    }
+    return setFieldError(applicantEmail, "emailError", "");
+}
+
+function validatePhoneField() {
+    const value = applicantPhone.value.trim();
+    const phonePattern = /^[+\d][\d\s\-()]{7,19}$/;
+    const digitCount = value.replace(/\D/g, "").length;
+    if (!phonePattern.test(value) || digitCount < 10 || digitCount > 15) {
+        return setFieldError(
+            applicantPhone,
+            "phoneError",
+            "Please enter a valid phone number (10 to 15 digits)."
+        );
+    }
+    return setFieldError(applicantPhone, "phoneError", "");
+}
+
+function validateEducationField() {
+    const value = applicantEducation.value.trim();
+    if (value.length < 2 || value.length > 150) {
+        return setFieldError(
+            applicantEducation,
+            "educationError",
+            "Education details must be between 2 and 150 characters."
+        );
+    }
+    return setFieldError(applicantEducation, "educationError", "");
+}
+
+function validateSkillsField() {
+    const skillsList = applicantSkills.value
+        .split(",")
+        .map((skill) => skill.trim())
+        .filter((skill) => skill.length > 0);
+
+    if (skillsList.length === 0) {
+        return setFieldError(
+            applicantSkills,
+            "skillsError",
+            "Please list at least one skill (e.g. HTML, CSS, JavaScript)."
+        );
+    }
+    return setFieldError(applicantSkills, "skillsError", "");
+}
+
+function validateAllFormFields() {
+    const checks = [
+        validateInternshipField(),
+        validateNameField(),
+        validateEmailField(),
+        validatePhoneField(),
+        validateEducationField(),
+        validateSkillsField()
+    ];
+    return checks.every(Boolean);
+}
+
+function hideFormFeedback() {
+    formSuccess.hidden = true;
+    formSuccess.textContent = "";
+    formError.hidden = true;
+    formError.textContent = "";
+}
+
+function resetApplicationForm(keepMessages = false) {
+    applicationForm.reset();
+    clearFieldError(internshipSelect, "internshipError");
+    clearFieldError(applicantName, "nameError");
+    clearFieldError(applicantEmail, "emailError");
+    clearFieldError(applicantPhone, "phoneError");
+    clearFieldError(applicantEducation, "educationError");
+    clearFieldError(applicantSkills, "skillsError");
+    if (!keepMessages) {
+        hideFormFeedback();
+    }
+}
+
+applicationForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    hideFormFeedback();
+
+    if (!validateAllFormFields()) {
+        formError.textContent = "Please fix the highlighted validation errors before submitting.";
+        formError.hidden = false;
+        return;
+    }
+
+    const requestBody = {
+        internship_id: Number(internshipSelect.value),
+        applicant_name: applicantName.value.trim(),
+        email: applicantEmail.value.trim(),
+        phone: applicantPhone.value.trim(),
+        education: applicantEducation.value.trim(),
+        skills: applicantSkills.value.trim()
+    };
+
+    submitApplicationBtn.disabled = true;
+    submitApplicationBtn.textContent = "Submitting Application...";
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/applications`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(requestBody)
+        });
+
+        let payload = null;
+        try {
+            payload = await response.json();
+        } catch {
+            throw new Error("Received an invalid response from the server.");
+        }
+
+        if (!response.ok || !payload.success) {
+            throw new Error(
+                (payload && payload.message) || "Failed to submit your application."
+            );
+        }
+
+        const created = payload.data;
+        resetApplicationForm(true);
+        formSuccess.textContent =
+            `${payload.message}. Reference ID: #${created.id}.`;
+        formSuccess.hidden = false;
+    } catch (error) {
+        console.error("Application submission error:", error);
+        const friendlyMessage =
+            error.name === "TypeError"
+                ? "Cannot connect to http://localhost:5000. Please make sure the backend server is running."
+                : error.message;
+        formError.textContent = friendlyMessage;
+        formError.hidden = false;
+    } finally {
+        submitApplicationBtn.disabled = false;
+        submitApplicationBtn.textContent = "Submit Application →";
+    }
+});
+
+// Live validation feedback on input/blur
+internshipSelect.addEventListener("change", validateInternshipField);
+applicantName.addEventListener("blur", validateNameField);
+applicantEmail.addEventListener("blur", validateEmailField);
+applicantPhone.addEventListener("blur", validatePhoneField);
+applicantEducation.addEventListener("blur", validateEducationField);
+applicantSkills.addEventListener("blur", validateSkillsField);
+resetFormBtn.addEventListener("click", function () {
+    resetApplicationForm(false);
+});
 
 // ======================================
-// 8. EVENT LISTENERS
+// 8. FILTER, PAGINATION & RETRY LISTENERS
 // ======================================
 
-// Search while typing
+searchInput.addEventListener("input", function () {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(function () {
+        currentPage = 1;
+        fetchInternships(1);
+    }, 250);
+});
 
-searchInput.addEventListener(
-    "input",
-    filterInternships
-);
+domainFilter.addEventListener("change", function () {
+    currentPage = 1;
+    fetchInternships(1);
+});
 
+locationFilter.addEventListener("change", function () {
+    currentPage = 1;
+    fetchInternships(1);
+});
 
-// Filter by domain
+clearBtn.addEventListener("click", clearFilters);
+resetBtn.addEventListener("click", clearFilters);
 
-domainFilter.addEventListener(
-    "change",
-    filterInternships
-);
+retryBtn.addEventListener("click", function () {
+    fetchInternships(currentPage);
+    loadInternshipDropdownOptions();
+});
 
+prevPageBtn.addEventListener("click", function () {
+    if (currentPage > 1) {
+        fetchInternships(currentPage - 1);
+    }
+});
 
-// Filter by location
-
-locationFilter.addEventListener(
-    "change",
-    filterInternships
-);
-
-
-// Clear button
-
-clearBtn.addEventListener(
-    "click",
-    clearFilters
-);
-
-
-// Reset button
-
-resetBtn.addEventListener(
-    "click",
-    clearFilters
-);
-
-
-// Retry button
-
-retryBtn.addEventListener(
-    "click",
-    filterInternships
-);
-
+nextPageBtn.addEventListener("click", function () {
+    if (currentPage < totalPages) {
+        fetchInternships(currentPage + 1);
+    }
+});
 
 // ======================================
 // 9. INITIAL WEBSITE LOAD
 // ======================================
 
-filterInternships();
-
-// ======================================
-// 1. INTERNSHIP DATA
-// ======================================
-
-const internships = [
-
-    {
-        id: 1,
-        title: "Frontend Developer Intern",
-        company: "Google",
-        domain: "Web Development",
-        location: "Bangalore",
-        duration: "3 Months",
-        stipend: "₹15,000/month",
-        skills: "HTML, CSS, JavaScript",
-        description: "Work on modern web applications and develop responsive user interfaces.",
-        icon: "G"
-    },
-
-    {
-        id: 2,
-        title: "Python Developer Intern",
-        company: "Infosys",
-        domain: "Python",
-        location: "Chennai",
-        duration: "6 Months",
-        stipend: "₹12,000/month",
-        skills: "Python, Django, SQL",
-        description: "Learn Python programming and develop backend applications.",
-        icon: "I"
-    },
-
-    {
-        id: 3,
-        title: "Data Science Intern",
-        company: "Microsoft",
-        domain: "Data Science",
-        location: "Hyderabad",
-        duration: "4 Months",
-        stipend: "₹20,000/month",
-        skills: "Python, ML, Statistics",
-        description: "Analyze datasets and explore machine learning techniques.",
-        icon: "M"
-    },
-
-    {
-        id: 4,
-        title: "UI/UX Design Intern",
-        company: "Adobe",
-        domain: "UI/UX Design",
-        location: "Remote",
-        duration: "3 Months",
-        stipend: "₹10,000/month",
-        skills: "Figma, Design, Creativity",
-        description: "Design user-friendly interfaces and improve user experience.",
-        icon: "A"
-    },
-
-    {
-        id: 5,
-        title: "Java Developer Intern",
-        company: "TCS",
-        domain: "Java",
-        location: "Mumbai",
-        duration: "6 Months",
-        stipend: "₹14,000/month",
-        skills: "Java, OOP, MySQL",
-        description: "Develop Java applications and work with database systems.",
-        icon: "T"
-    },
-
-    {
-        id: 6,
-        title: "Digital Marketing Intern",
-        company: "Wipro",
-        domain: "Digital Marketing",
-        location: "Chennai",
-        duration: "2 Months",
-        stipend: "₹8,000/month",
-        skills: "SEO, Social Media, Content",
-        description: "Learn digital marketing strategies and online promotion.",
-        icon: "W"
-    },
-
-    {
-        id: 7,
-        title: "Cyber Security Intern",
-        company: "IBM",
-        domain: "Cyber Security",
-        location: "Bangalore",
-        duration: "4 Months",
-        stipend: "₹18,000/month",
-        skills: "Networking, Security, Linux",
-        description: "Explore cybersecurity concepts and security practices.",
-        icon: "I"
-    },
-
-    {
-        id: 8,
-        title: "React Developer Intern",
-        company: "Amazon",
-        domain: "Web Development",
-        location: "Remote",
-        duration: "3 Months",
-        stipend: "₹16,000/month",
-        skills: "HTML, CSS, React",
-        description: "Build interactive web applications using modern frontend tools.",
-        icon: "A"
-    },
-
-    {
-        id: 9,
-        title: "Machine Learning Intern",
-        company: "Accenture",
-        domain: "Data Science",
-        location: "Hyderabad",
-        duration: "5 Months",
-        stipend: "₹17,000/month",
-        skills: "Python, ML, Data Analysis",
-        description: "Explore machine learning models and practical data applications.",
-        icon: "A"
-    }
-
-];
-
-
-// ======================================
-// 2. GET HTML ELEMENTS
-// ======================================
-
-const internshipList = document.getElementById("internshipList");
-
-const searchInput = document.getElementById("searchInput");
-
-const domainFilter = document.getElementById("domainFilter");
-
-const locationFilter = document.getElementById("locationFilter");
-
-const clearBtn = document.getElementById("clearBtn");
-
-const resetBtn = document.getElementById("resetBtn");
-
-const retryBtn = document.getElementById("retryBtn");
-
-const resultCount = document.getElementById("resultCount");
-
-const emptyState = document.getElementById("emptyState");
-
-const errorState = document.getElementById("errorState");
-
-
-// ======================================
-// 3. DISPLAY INTERNSHIP CARDS
-// ======================================
-
-function displayInternships(data) {
-
-    internshipList.innerHTML = "";
-
-    data.forEach(function(internship) {
-
-        const card = document.createElement("article");
-
-        card.className = "internship-card";
-
-        card.innerHTML = `
-
-            <div class="card-top">
-
-                <div class="company-logo">
-                    ${internship.icon}
-                </div>
-
-                <span class="badge">
-                    Internship
-                </span>
-
-            </div>
-
-            <h3>${internship.title}</h3>
-
-            <p class="company-name">
-                ${internship.company}
-            </p>
-
-            <p class="card-description">
-                ${internship.description}
-            </p>
-
-            <div class="card-details">
-
-                <span class="detail-item">
-                    📂 ${internship.domain}
-                </span>
-
-                <span class="detail-item">
-                    📍 ${internship.location}
-                </span>
-
-                <span class="detail-item">
-                    ⏳ ${internship.duration}
-                </span>
-
-                <span class="detail-item">
-                    💻 ${internship.skills}
-                </span>
-
-            </div>
-
-            <div class="card-bottom">
-
-                <span class="stipend">
-                    ${internship.stipend}
-                </span>
-
-                <button
-                    type="button"
-                    class="apply-btn"
-                    data-id="${internship.id}"
-                    aria-label="View application information for ${internship.title}"
-                >
-                    Apply Now →
-                </button>
-
-            </div>
-
-        `;
-
-        internshipList.appendChild(card);
-
-    });
-
-}
-
-
-// ======================================
-// 4. SEARCH AND FILTER FUNCTION
-// ======================================
-
-function filterInternships() {
-
-    try {
-
-        const searchValue =
-            searchInput.value.toLowerCase().trim();
-
-        const selectedDomain =
-            domainFilter.value;
-
-        const selectedLocation =
-            locationFilter.value;
-
-
-        const filteredData = internships.filter(function(internship) {
-
-            const searchableText = [
-
-                internship.title,
-                internship.company,
-                internship.domain,
-                internship.location,
-                internship.skills
-
-            ].join(" ").toLowerCase();
-
-            const matchesSearch =
-                searchableText.includes(searchValue);
-
-            const matchesDomain =
-                selectedDomain === "all" ||
-                internship.domain === selectedDomain;
-
-            const matchesLocation =
-                selectedLocation === "all" ||
-                internship.location === selectedLocation;
-
-            return (
-                matchesSearch &&
-                matchesDomain &&
-                matchesLocation
-            );
-
-        });
-
-
-        // Update result count
-
-        resultCount.textContent =
-            `${filteredData.length} internship(s) found`;
-
-
-        // Hide error message
-
-        errorState.hidden = true;
-
-
-        // Check empty results
-
-        if (filteredData.length === 0) {
-
-            internshipList.innerHTML = "";
-
-            emptyState.hidden = false;
-
-        }
-
-        else {
-
-            emptyState.hidden = true;
-
-            displayInternships(filteredData);
-
-        }
-
-    }
-
-    catch(error) {
-
-        console.error("Error:", error);
-
-        showError();
-
-    }
-
-}
-
-
-// ======================================
-// 5. ERROR HANDLING
-// ======================================
-
-function showError() {
-
-    internshipList.innerHTML = "";
-
-    emptyState.hidden = true;
-
-    errorState.hidden = false;
-
-    resultCount.textContent =
-        "Unable to load internships";
-
-}
-
-
-// ======================================
-// 6. CLEAR FILTERS
-// ======================================
-
-function clearFilters() {
-
-    searchInput.value = "";
-
-    domainFilter.value = "all";
-
-    locationFilter.value = "all";
-
-    filterInternships();
-
-}
-
-
-// ======================================
-// 7. APPLY BUTTON
-// ======================================
-
-internshipList.addEventListener("click", function(event) {
-
-    const button = event.target.closest(".apply-btn");
-
-    if (!button) return;
-
-    const internshipId = Number(button.dataset.id);
-
-    const selectedInternship = internships.find(
-        internship => internship.id === internshipId
-    );
-
-    if (selectedInternship) {
-
-        alert(
-            "You selected: " +
-            selectedInternship.title +
-            "\nCompany: " +
-            selectedInternship.company +
-            "\n\nThis is a demo project. Connect a real application page to accept applications."
-        );
-
-    }
-
-});
-
-
-// ======================================
-// 8. EVENT LISTENERS
-// ======================================
-
-// Search while typing
-
-searchInput.addEventListener(
-    "input",
-    filterInternships
-);
-
-
-// Filter by domain
-
-domainFilter.addEventListener(
-    "change",
-    filterInternships
-);
-
-
-// Filter by location
-
-locationFilter.addEventListener(
-    "change",
-    filterInternships
-);
-
-
-// Clear button
-
-clearBtn.addEventListener(
-    "click",
-    clearFilters
-);
-
-
-// Reset button
-
-resetBtn.addEventListener(
-    "click",
-    clearFilters
-);
-
-
-// Retry button
-
-retryBtn.addEventListener(
-    "click",
-    filterInternships
-);
-
-
-// ======================================
-// 9. INITIAL WEBSITE LOAD
-// ======================================
-
-filterInternships();
+fetchInternships(1);
+loadInternshipDropdownOptions();

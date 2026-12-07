@@ -9,12 +9,14 @@ const db = new Database(dbPath);
 
 // Enable WAL mode for better performance and data integrity
 db.pragma('journal_mode = WAL');
+// Enforce foreign key constraints (e.g. applications -> internships)
+db.pragma('foreign_keys = ON');
 
 /**
- * Create the internships table if it does not already exist.
+ * Create the internships and applications tables if they do not already exist.
  */
 function initializeDatabase() {
-  const createTableSQL = `
+  const createInternshipsTableSQL = `
     CREATE TABLE IF NOT EXISTS internships (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
@@ -29,14 +31,28 @@ function initializeDatabase() {
     )
   `;
 
-  db.exec(createTableSQL);
+  const createApplicationsTableSQL = `
+    CREATE TABLE IF NOT EXISTS applications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      internship_id INTEGER NOT NULL,
+      applicant_name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      education TEXT NOT NULL,
+      skills TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (internship_id) REFERENCES internships(id) ON DELETE CASCADE
+    )
+  `;
+
+  db.exec(createInternshipsTableSQL);
+  db.exec(createApplicationsTableSQL);
 }
 
-// Ensure the table exists whenever the database module is loaded
+// Ensure the tables exist whenever the database module is loaded
 initializeDatabase();
 
 module.exports = {
   db,
   initializeDatabase
 };
-

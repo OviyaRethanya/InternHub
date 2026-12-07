@@ -1,4 +1,5 @@
 const { AppError } = require('./errorHandler');
+const { sanitizeText } = require('./sanitize');
 
 /**
  * Validates that a route `:id` parameter is a positive integer.
@@ -17,14 +18,14 @@ function validateInternshipId(idParam) {
 }
 
 /**
- * Validates and normalizes the `skills` field.
+ * Validates, sanitizes, and normalizes the `skills` field.
  * Accepts either a non-empty array of strings or a comma-separated string.
  */
 function parseAndValidateSkills(skills) {
   if (Array.isArray(skills)) {
     const cleaned = skills
       .filter((item) => typeof item === 'string')
-      .map((item) => item.trim())
+      .map((item) => sanitizeText(item))
       .filter((item) => item.length > 0);
 
     if (cleaned.length === 0 || cleaned.length !== skills.length) {
@@ -37,7 +38,7 @@ function parseAndValidateSkills(skills) {
   if (typeof skills === 'string') {
     const cleaned = skills
       .split(',')
-      .map((item) => item.trim())
+      .map((item) => sanitizeText(item))
       .filter((item) => item.length > 0);
 
     if (cleaned.length === 0) {
@@ -51,7 +52,7 @@ function parseAndValidateSkills(skills) {
 }
 
 /**
- * Validates and normalizes internship payload data for POST and PUT requests.
+ * Validates, sanitizes, and normalizes internship payload data for POST and PUT requests.
  * Returns normalized fields or throws a 400 AppError with clear messages.
  */
 function validateInternshipPayload(body) {
@@ -74,10 +75,11 @@ function validateInternshipPayload(body) {
 
   for (const field of requiredTextFields) {
     const rawValue = body[field.key];
-    if (typeof rawValue !== 'string' || rawValue.trim().length === 0) {
+    const sanitized = typeof rawValue === 'string' ? sanitizeText(rawValue) : '';
+    if (sanitized.length === 0) {
       errors.push(`${field.label} is required and cannot be empty`);
     } else {
-      normalized[field.key] = rawValue.trim();
+      normalized[field.key] = sanitized;
     }
   }
 
@@ -114,6 +116,6 @@ function validateInternshipPayload(body) {
 
 module.exports = {
   validateInternshipId,
+  parseAndValidateSkills,
   validateInternshipPayload
 };
-

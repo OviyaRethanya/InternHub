@@ -84,6 +84,7 @@ function getAllInternships(req, res, next) {
 
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     const domain = typeof req.query.domain === 'string' ? req.query.domain.trim() : '';
+    const location = typeof req.query.location === 'string' ? req.query.location.trim() : '';
 
     // Build parameterized WHERE clauses safely
     const whereConditions = [];
@@ -92,14 +93,19 @@ function getAllInternships(req, res, next) {
     if (search.length > 0) {
       const likePattern = `%${escapeLikeTerm(search)}%`;
       whereConditions.push(
-        "(LOWER(title) LIKE LOWER(?) ESCAPE '\\' OR LOWER(company) LIKE LOWER(?) ESCAPE '\\')"
+        "(LOWER(title) LIKE LOWER(?) ESCAPE '\\' OR LOWER(company) LIKE LOWER(?) ESCAPE '\\' OR LOWER(skills) LIKE LOWER(?) ESCAPE '\\')"
       );
-      queryParams.push(likePattern, likePattern);
+      queryParams.push(likePattern, likePattern, likePattern);
     }
 
-    if (domain.length > 0) {
+    if (domain.length > 0 && domain.toLowerCase() !== 'all') {
       whereConditions.push('LOWER(domain) = LOWER(?)');
       queryParams.push(domain);
+    }
+
+    if (location.length > 0 && location.toLowerCase() !== 'all') {
+      whereConditions.push('LOWER(location) = LOWER(?)');
+      queryParams.push(location);
     }
 
     const whereClause =

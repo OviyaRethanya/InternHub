@@ -33,6 +33,14 @@ function errorHandler(err, req, res, next) {
     });
   }
 
+  // Handle oversized request bodies
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({
+      success: false,
+      message: 'Request payload is too large'
+    });
+  }
+
   // Handle known operational application errors
   if (err instanceof AppError || err.isOperational) {
     const response = {

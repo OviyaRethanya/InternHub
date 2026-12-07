@@ -103,6 +103,30 @@
         "method": "GET",
         "url": "{{baseUrl}}/api/internships/99999"
       }
+    },
+    {
+      "name": "10. POST Submit Internship Application",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"internship_id\": 1,\n  \"applicant_name\": \"Oviya Rethanya\",\n  \"email\": \"oviya@example.com\",\n  \"phone\": \"+91 9876543210\",\n  \"education\": \"B.E. Computer Science\",\n  \"skills\": \"HTML, CSS, JavaScript, Node.js\"\n}"
+        },
+        "url": "{{baseUrl}}/api/applications"
+      }
+    },
+    {
+      "name": "11. GET All Applications",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/applications?page=1&limit=10"
+      }
     }
   ]
 }
