@@ -75,6 +75,10 @@ function createApplication(req, res, next) {
       )
       .get(info.lastInsertRowid);
 
+    console.log(
+      `[${new Date().toISOString()}] Application recorded: id=${createdRow.id}, internship_id=${createdRow.internship_id}`
+    );
+
     return res.status(201).json({
       success: true,
       message: `Application submitted successfully for ${internship.title} at ${internship.company}`,

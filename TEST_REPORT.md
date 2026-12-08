@@ -1,48 +1,81 @@
-# Task 4 – Integration & Security Test Report
+# Task 5 Capstone – Complete Test & Quality Assurance Report
 
-**Project:** InternHub – Internship Board (Frontend + Express + SQLite)  
-**Test Date:** 2026-12-07  
+**Project:** InternHub – Full-Stack Internship Board  
+**Test Date:** 2026-12-08  
 **Environment:** Node.js `v26.14.0`, Express `4.21.2`, `better-sqlite3` `13.2.0`, `helmet` `8.3.0`, `express-rate-limit` `8.7.5`  
+**Automated Test Command:** `cd internship-board-backend && npm.cmd test` (`node tests/capstone.test.js`)
 
 ---
 
-## 1. Automated Backend, Integration & Security Test Cases
+## 1. Automated Functional, Security, Regression, Accessibility & Performance Tests
 
-All backend, validation, persistence, and security tests were executed against the live Express server (`http://localhost:5000`) backed by SQLite (`internship-board-backend/database/internships.db`).
+Executed against an isolated test Express server (`PORT=5059`) and isolated temporary SQLite database (`DB_PATH`) so the user's primary `database/internships.db` remains untouched.
 
-| Test ID | Category | Test Case Description | Expected Result | Observed Result | Status |
+| Test ID | Category | Test Case | Expected Result | Observed Result | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **TC-01** | Health & Security Headers | `GET /api/health` verifies DB connection, Helmet headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, no `X-Powered-By`), and `RateLimit-*` headers | `200 OK` + Helmet & RateLimit headers present | `200`, `helmet=true`, `ratelimit=true` | **PASS** |
-| **TC-02** | CORS Configuration | `GET /api/health` with allowed origin `http://localhost:5500` vs untrusted origin `https://untrusted.example` | Allowed origin receives `Access-Control-Allow-Origin`; untrusted origin is rejected | `allow=true`, `block=true` | **PASS** |
-| **TC-03** | Internship Retrieval & Pagination | `GET /api/internships?page=1&limit=9` retrieves paginated seeded internships | `200 OK`, `9` items returned, `totalRecords = 12` | `200`, `items=9`, `total=12` | **PASS** |
-| **TC-04** | Search & Filtering | `GET /api/internships?search=Frontend&domain=Web%20Development&location=Bengaluru` | `200 OK` with matching Bengaluru Web Development internship(s) | `200`, `matches=1` | **PASS** |
-| **TC-05** | SQL Injection Resistance | `GET /api/internships?search=' OR 1=1 --` | Treated as literal search text via parameterized SQL (`200 OK`, `0` matches, no error) | `200`, `matches=0` | **PASS** |
-| **TC-06** | Task 3 Regression (CRUD) | `POST /api/internships` → `PUT /api/internships/:id` → `DELETE /api/internships/:id` | `201 Created` → `200 OK` → `200 OK` | `201 -> 200 -> 200` | **PASS** |
-| **TC-07** | Valid Application & Sanitization | `POST /api/applications` with `<script>Oviya</script> Rethanya`, uppercase email, valid phone/education/skills | `201 Created`, `<` and `>` stripped, email lowercased, saved to SQLite | `201`, `id=1`, `sanitized=true` | **PASS** |
-| **TC-08** | Invalid Application Rejection | `POST /api/applications` with invalid email, short phone (`"123"`), empty name, and non-existent `internship_id: 99999` | `400`, `400`, `400`, `404` | `400, 400, 400, 404` | **PASS** |
-| **TC-09** | Error Handling (No Info Leak) | `GET /api/nonexistent-endpoint` | `404 Not Found` JSON without stack trace or DB paths | `404`, `hasStack=false` | **PASS** |
-| **TC-10** | Persistence Across Restart | Restart server and call `GET /api/applications?page=1&limit=10` | `200 OK` and previously submitted application exists | `200`, `found=true` | **PASS** |
-| **TC-11** | Rate Limiting (`express-rate-limit`) | Send rapid burst of `POST /api/applications` requests exceeding the 15-request window | Blocked with `429 Too Many Requests` JSON response | `hit429=true`, `lastStatus=429` | **PASS** |
+| **REG-01** | Regression / Seed | Run `data/seed.js` twice on isolated DB | `12` inserted first run; `0` inserted (`12` skipped) second run | `12 inserted` then `0 inserted, 12 already existed` | **PASS** |
+| **FUNC-01** | Functional / Health | `GET /api/health` | `200`, `status: UP`, `uptimeSeconds`, `internshipsCount: 12` | `200`, `latency=98.9ms` | **PASS** |
+| **FUNC-02** | Functional / Static | `GET /`, `/style.css`, `/script.js` vs `/database/internships.db`, `/.env.example` | Frontend assets `200`; backend/DB/env files `404` | `root=200`, `db=404`, `env=404` | **PASS** |
+| **FUNC-03** | Functional / Listings | `GET /api/internships` pagination (`page=1&limit=9`), search + domain + location filters, and invalid `page=0` | `9` items (`totalRecords=12`), filtered match `200`, invalid `400` | `page1=9`, `latency=5.57ms` | **PASS** |
+| **REG-02** | Regression / CRUD | `POST` → `GET` → `PUT` → `DELETE` → `GET` on `/api/internships` | `201` → `200` → `200` → `200` → `404` | `201->200->200->200->404` | **PASS** |
+| **SEC-01** | Security / Headers & CORS | Helmet headers (`X-Content-Type-Options`, `X-Frame-Options`, no `X-Powered-By`) & CORS allowlist | Allowed origin `http://localhost:5500` accepted; `https://evil.example` blocked | `helmet=true`, untrusted origin omitted | **PASS** |
+| **SEC-02** | Security / Injection & Size | SQLi probe (`' OR 1=1 --`), malformed JSON, and `>50kb` JSON body | `200` with `0` matches, `400`, `413` | `sqli=0`, `badJson=400`, `oversized=413` | **PASS** |
+| **FUNC-04** | Functional / Applications | `POST /api/applications` with `<script>` tag + uppercase email; invalid email (`400`) and non-existent internship (`404`) | `201` sanitized, `400`, `404` | `sanitized=true`, `latency=2.78ms` | **PASS** |
+| **FUNC-05** | Functional / Persistence | Restart test server and query `GET /api/applications` | `200` and previously created application still exists | `persisted=true`, `latency=26.3ms` | **PASS** |
+| **SEC-03** | Security / Rate Limit | Burst `POST /api/applications` exceeding 15-request window | Returns `429 Too Many Requests` | `429 enforced` | **PASS** |
+| **A11Y-01** | Accessibility / Static | Form `<label for>`, `<img alt>`, `#anchor` links, `:focus-visible`, `.skip-link` | `0` missing labels, `0` missing alts, `0` broken anchors | `fields=9`, `imgs=1`, `anchors=9` | **PASS** |
+| **PERF-01** | Performance / Assets & API | Frontend bundle `<100 KB`, zero `eval()`, max API latency `<200ms` | Total `<102,400B`, max API `<200ms` | `bundle=64,004B`, `maxApiLatency=98.9ms` | **PASS** |
 
 ---
 
-## 2. Frontend Static & Integration Verification
+## 2. Static Accessibility, Contrast, Performance & Dependency Audits
 
-| Check ID | Check Description | Expected Result | Observed Result | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **FE-01** | JavaScript Syntax Validation (`node --check script.js`) | Zero syntax errors | Exit code `0` (no errors) | **PASS** |
-| **FE-02** | HTML ↔ JS DOM ID Integrity | Every `document.getElementById(...)` in `script.js` exists in `int.html` | `Checked IDs: 28, Missing: []` | **PASS** |
-| **FE-03** | Live Browser Automation Check (`http://localhost:5500/int.html`) | Connect to Chrome DevTools MCP | Blocked because Chrome remote debugging (`DevToolsActivePort`) was not active on host | **SKIPPED (Manual Verification Ready)** |
+### Colour Contrast Audit (WCAG 2.1 AA Normal Text `>= 4.5:1`)
+| Colour Pair | Measured Ratio | Result |
+| :--- | :--- | :--- |
+| `#0f172a` on `#ffffff` (Headings) | `17.85:1` | **PASS** |
+| `#334155` on `#ffffff` (Body & Nav) | `10.35:1` | **PASS** |
+| `#475569` on `#ffffff` (Muted text) | `7.58:1` | **PASS** |
+| `#475569` on `#f7f9fc` (Page background) | `7.18:1` | **PASS** |
+| `#ffffff` on `#2463eb` (Primary buttons) | `5.17:1` | **PASS** |
+| `#1649bb` on `#ffffff` (Company/Links) | `7.76:1` | **PASS** |
+| `#14532d` on `#e7f8ee` (Badges & Success) | `8.27:1` | **PASS** |
+| `#b91c1c` on `#fef2f2` (Error alerts) | `5.91:1` | **PASS** |
+| `#d6e0f0` on `#132544` (Footer text) | `11.47:1` | **PASS** |
+
+### Frontend Bundle Size & Security Hygiene
+- `int.html`: `17,825` bytes | `style.css`: `19,966` bytes | `script.js`: `26,213` bytes (**Total: `64,004` bytes / ~62.5 KB**)
+- `node --check script.js`: **PASS** (`0` syntax errors)
+- `script.js` `.innerHTML =` audit: All 8 occurrences only clear containers (`""`); dynamic values use `textContent` / `createTextNode`.
+- `npm.cmd audit --omit=dev` (inside `internship-board-backend/`): **`found 0 vulnerabilities`** (**PASS**).
+
+### API Latency Measurements (Local Automated Run)
+- `GET /api/health`: `98.9 ms`
+- `GET /api/internships?page=1&limit=9`: `5.57 ms`
+- `POST /api/applications`: `2.78 ms`
+- `GET /api/applications`: `26.3 ms`
+- *(All endpoints responded well under the `200 ms` threshold; no slow endpoints detected.)*
 
 ---
 
-## 3. Manual Browser Verification Steps (Checklist)
+## 3. Issues Discovered & How They Were Fixed
 
-To manually verify UI states in any browser once both servers are running:
+| # | Issue Observed | Resolution Applied |
+| :--- | :--- | :--- |
+| 1 | **Duplicated code block in `script.js` (Task 4):** Original file contained a second copy starting at line 453 causing `Identifier 'internships' has already been declared`. | Replaced with a single clean implementation wired to `fetch()`. |
+| 2 | **Low contrast muted text (`#778197` on white ~3.8:1) & sticky navbar overlap on anchor jumps:** Failed WCAG AA normal text threshold and clipped headings under `.navbar`. | Updated muted/body tokens in `style.css` (`#475569` / `#334155`), added `scroll-margin-top: 84px`, `.skip-link`, `alt` SVG hero illustration, and Tab focus-trap in `#internshipModal`. |
+| 3 | **Hardcoded `localhost:5000` API URL & static hero stats (`500+`, `100+`, `20+`):** Would break deployment and showed placeholder counts. | Updated `script.js` to detect same-origin `/api` automatically and compute live stats (`12` opportunities, `12` companies, `8` domains) from API data. |
+| 4 | **Port `5000` collision when running tests alongside dev server (`EADDRINUSE`):** Test runner failed when dev server already occupied port `5000`. | Configured `tests/capstone.test.js` to use isolated port `5059` and an isolated temporary `DB_PATH` so tests run cleanly without stopping the user's server or modifying `database/internships.db`. |
+| 5 | **PowerShell `npm.ps1` execution policy block:** Running `npm` directly threw `UnauthorizedAccess` in Windows PowerShell. | Documented `npm.cmd` usage in READMEs and verified all scripts with `npm.cmd`. |
 
-1. **Loading & Success State:** Open `int.html` via Live Server (`http://localhost:5500/int.html`) while the backend is running on port `5000`. Verify the spinner briefly displays and `12 internship(s) found` loads with `Page 1 of 2`.
-2. **Pagination:** Click **Next →** to load the remaining 3 internships (`Page 2 of 2`).
-3. **Empty State:** Search for `"xyznonexistent"` and verify **No Internships Found** appears; click **Reset Search** to restore listings.
-4. **Error & Retry State:** Stop the backend server (`Ctrl+C`), click **Try Again** or **Clear Filters**, and verify the **Something Went Wrong** alert appears; restart the backend and click **Try Again** to confirm recovery.
-5. **Application Form Validation & Submission:** Click **Apply Now →** on any card, submit empty fields to verify inline red validation errors, then enter valid details and submit to confirm the green success message with the generated Reference ID.
+---
 
+## 4. Pending Manual Tests (Not Automated in Headless Environment)
+
+Live Chrome DevTools MCP automation could not connect because Chrome remote debugging (`DevToolsActivePort`) was not active on the host machine. These interactive visual checks are **Pending Manual Verification** (not marked as passed):
+
+| Check ID | Description | Status | How to Verify |
+| :--- | :--- | :--- | :--- |
+| **MAN-01** | Visual desktop (`1280px`), tablet (`768px`), and mobile (`375px`) layout inspection & screenshots | **PENDING** | Start server (`npm.cmd run dev`), open `http://localhost:5000/`, inspect in Chrome DevTools Device Toolbar (`Ctrl+Shift+M`), save screenshots in `screenshots/`. |
+| **MAN-02** | End-to-end manual browser clicks (search typing, pagination, **Details** modal + `Escape`, **Apply Now** submit, stop backend → **Try Again** recovery) | **PENDING** | Follow the steps in [WALKTHROUGH.md](./WALKTHROUGH.md) with browser DevTools Console & Network tabs open. |
+| **MAN-03** | Chrome Lighthouse Accessibility & Performance audit | **PENDING** | Run **DevTools → Lighthouse** on `http://localhost:5000/` (Desktop & Mobile). |

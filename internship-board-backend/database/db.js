@@ -1,8 +1,14 @@
+const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 
-// Store the SQLite database file inside the database/ folder
-const dbPath = path.join(__dirname, 'internships.db');
+// Allow configurable database location for cloud persistent disks while preserving the default local DB
+const dbPath = process.env.DB_PATH
+  ? path.resolve(process.env.DB_PATH)
+  : path.join(__dirname, 'internships.db');
+
+// Ensure parent directory exists before opening SQLite
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 // Open connection to SQLite database (creates the file automatically if missing)
 const db = new Database(dbPath);
@@ -54,5 +60,6 @@ initializeDatabase();
 
 module.exports = {
   db,
+  dbPath,
   initializeDatabase
 };

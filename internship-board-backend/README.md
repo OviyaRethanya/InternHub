@@ -50,6 +50,7 @@ internship-board-backend/
 │
 ├── middleware/
 │   ├── security.js            # Helmet, configured CORS, and rate limiters
+│   ├── requestLogger.js       # Structured HTTP request/latency logger
 │   ├── sanitize.js            # Input text sanitization helper
 │   ├── errorHandler.js        # AppError class, 404 handler, and centralized error handler
 │   ├── validateInternship.js  # Internship payload and route ID validation
@@ -58,13 +59,17 @@ internship-board-backend/
 ├── data/
 │   └── seed.js                # Idempotent seed script with 12 sample internships
 │
+├── tests/
+│   └── capstone.test.js       # Automated functional, security, a11y, perf & regression tests
+│
 ├── postman/
 │   └── internship-board-api.postman_collection.json # Importable Postman collection
 │
-├── server.js                  # Express server entry point and /api/health endpoint
-├── package.json               # Dependencies and npm scripts
-├── .gitignore                 # Ignores node_modules, database files, and logs
-└── README.md                  # Complete project documentation
+├── server.js                  # Express server entry point, /api/health & UI routes
+├── package.json               # Dependencies, Node engine, and npm scripts
+├── .env.example               # Environment configuration template (no real secrets)
+├── .gitignore                 # Ignores node_modules, .env, database files, and logs
+└── README.md                  # Complete backend documentation
 ```
 
 ---
@@ -116,20 +121,34 @@ cd internship-board-backend
 
 ### 3. Install Dependencies
 
-Run the following command to install all required packages (`express`, `better-sqlite3`, `cors`, and `nodemon`):
+Run the following command to install all required packages (`express`, `better-sqlite3`, `cors`, `helmet`, `express-rate-limit`, and `nodemon`):
 
 ```bash
 npm install
 ```
 
-*(If you are setting up from scratch, the package installation commands are:)*
+*(On Windows PowerShell if `npm.ps1` is restricted, run `npm.cmd install`. If setting up from scratch:)*
 
 ```bash
-npm install express better-sqlite3 cors
+npm install express better-sqlite3 cors helmet express-rate-limit
 npm install --save-dev nodemon
 ```
 
-### 4. Database Setup & Seed Data
+### 4. Environment Configuration (`.env.example`)
+
+Copy `.env.example` to `.env` only if you need to override defaults (never commit `.env` to Git):
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `PORT` | `5000` | HTTP port for the Express server |
+| `NODE_ENV` | `development` | Runtime environment (`development` or `production`) |
+| `TRUST_PROXY` | `false` | Set `true` behind Render/Railway/Nginx proxies for accurate rate limiting |
+| `DB_PATH` | `./database/internships.db` | Optional SQLite file path for cloud persistent disks |
+| `ALLOWED_ORIGINS` | `localhost` dev ports | Comma-separated additional CORS origins |
+| `API_RATE_LIMIT_MAX` | `100` | Max requests per 15 minutes on `/api/*` |
+| `APP_RATE_LIMIT_MAX` | `15` | Max submissions per 15 minutes on `POST /api/applications` |
+
+### 5. Database Setup & Seed Data
 
 The SQLite database file (`database/internships.db`) and the `internships` table are created automatically when either the seed script or server runs.
 
@@ -175,12 +194,14 @@ http://localhost:5000/api
 
 | Method   | Endpoint                | Description                                            |
 | -------- | ----------------------- | ------------------------------------------------------ |
-| `GET`    | `/api/health`           | Check server and SQLite database health                |
+| `GET`    | `/api/health`           | Check server uptime and SQLite table readiness         |
 | `GET`    | `/api/internships`      | List internships with pagination, search, and filtering|
 | `GET`    | `/api/internships/:id`  | Retrieve a single internship by ID                     |
 | `POST`   | `/api/internships`      | Create a new internship record                         |
 | `PUT`    | `/api/internships/:id`  | Update an existing internship record                   |
 | `DELETE` | `/api/internships/:id`  | Delete an internship record by ID                      |
+| `GET`    | `/api/applications`     | List submitted applications (paginated)                |
+| `POST`   | `/api/applications`     | Submit and store a validated internship application    |
 
 ---
 
@@ -196,11 +217,19 @@ http://localhost:5000/api
   "message": "Internship Board API is healthy and running",
   "data": {
     "status": "UP",
-    "database": "connected",
-    "timestamp": "2026-12-03T07:20:00.000Z"
+    "environment": "development",
+    "uptimeSeconds": 14,
+    "database": {
+      "status": "connected",
+      "internshipsCount": 12,
+      "applicationsCount": 0
+    },
+    "timestamp": "2026-12-08T14:04:54.510Z"
   }
 }
 ```
+
+If SQLite is unavailable, `/api/health` returns **`503 Service Unavailable`** with `status: "DOWN"`.
 
 ---
 
@@ -214,8 +243,9 @@ http://localhost:5000/api
 | --------- | ------ | ------- | --------------------------------------------------------------- |
 | `page`    | Number | `1`     | Page number (positive integer `>= 1`)                           |
 | `limit`   | Number | `10`    | Records per page (`1` to `100`)                                 |
-| `search`  | String | `""`    | Case-insensitive search matching `title` or `company`           |
-| `domain`  | String | `""`    | Case-insensitive exact match on `domain` (e.g., `Data Science`) |
+| `search`   | String | `""`    | Case-insensitive search matching `title`, `company`, or `skills` |
+| `domain`   | String | `""`    | Case-insensitive exact match on `domain` (e.g., `Data Science`)  |
+| `location` | String | `""`    | Case-insensitive exact match on `location` (e.g., `Remote`)      |
 
 **Example Request:**
 
@@ -447,7 +477,10 @@ DELETE http://localhost:5000/api/internships/13
 | `201`       | Created               | New internship created successfully via `POST`            |
 | `400`       | Bad Request           | Missing/invalid fields, invalid ID, or invalid pagination |
 | `404`       | Not Found             | Internship ID not found or unknown API route              |
+| `413`       | Payload Too Large     | Request body exceeds the `50kb` JSON size limit           |
+| `429`       | Too Many Requests     | Rate limit exceeded (`apiLimiter` or `applicationLimiter`)|
 | `500`       | Internal Server Error | Unexpected server or database error                       |
+| `503`       | Service Unavailable   | Database unavailable during `/api/health` check           |
 
 ---
 
@@ -633,7 +666,7 @@ Follow these steps to upload the project to a public GitHub repository:
 3. **Stage and commit all project files:**
    ```bash
    git add .
-   git commit -m "Complete Task 03: Internship Board REST API with Express and SQLite"
+   git commit -m "Complete Task 05: Production-Ready InternHub Capstone"
    ```
 4. **Create a new public repository on GitHub:**
    - Go to [GitHub](https://github.com/new).

@@ -2,13 +2,21 @@
 // 1. API CONFIGURATION & STATE
 // ======================================
 
-const API_BASE_URL = "http://localhost:5000/api";
+const API_BASE_URL =
+    window.location.protocol.startsWith("http") &&
+    (window.location.port === "5000" ||
+        (window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1"))
+        ? `${window.location.origin}/api`
+        : "http://localhost:5000/api";
+
 const ITEMS_PER_PAGE = 9;
 
 let currentPage = 1;
 let totalPages = 1;
 let availableInternships = [];
 let searchDebounceTimer = null;
+let activeModalInternship = null;
+let lastFocusedElement = null;
 
 // ======================================
 // 2. GET HTML ELEMENTS
@@ -27,10 +35,26 @@ const emptyState = document.getElementById("emptyState");
 const errorState = document.getElementById("errorState");
 const errorMessage = document.getElementById("errorMessage");
 
+const statOpportunities = document.getElementById("statOpportunities");
+const statCompanies = document.getElementById("statCompanies");
+const statDomains = document.getElementById("statDomains");
+
 const paginationControls = document.getElementById("paginationControls");
 const prevPageBtn = document.getElementById("prevPageBtn");
 const nextPageBtn = document.getElementById("nextPageBtn");
 const pageInfo = document.getElementById("pageInfo");
+
+// Modal Elements
+const internshipModal = document.getElementById("internshipModal");
+const modalDomain = document.getElementById("modalDomain");
+const modalTitle = document.getElementById("modalTitle");
+const modalCompany = document.getElementById("modalCompany");
+const modalDescription = document.getElementById("modalDescription");
+const modalMeta = document.getElementById("modalMeta");
+const modalSkills = document.getElementById("modalSkills");
+const closeModalBtn = document.getElementById("closeModalBtn");
+const modalDismissBtn = document.getElementById("modalDismissBtn");
+const modalApplyBtn = document.getElementById("modalApplyBtn");
 
 // Application Form Elements
 const applicationForm = document.getElementById("applicationForm");
@@ -86,11 +110,31 @@ function formatStipend(stipend) {
     return `₹${numeric.toLocaleString("en-IN")}/month`;
 }
 
-function formatSkillsText(skills) {
+function formatSkillsList(skills) {
     if (Array.isArray(skills)) {
-        return skills.join(", ");
+        return skills;
     }
-    return typeof skills === "string" ? skills : "";
+    if (typeof skills === "string") {
+        return skills
+            .split(",")
+            .map((item) => item.trim())
+            .filter(Boolean);
+    }
+    return [];
+}
+
+function formatSkillsText(skills) {
+    return formatSkillsList(skills).join(", ");
+}
+
+function updateHeroStats(internships) {
+    if (!Array.isArray(internships)) return;
+    const companies = new Set(internships.map((item) => item.company).filter(Boolean));
+    const domains = new Set(internships.map((item) => item.domain).filter(Boolean));
+
+    statOpportunities.textContent = String(internships.length);
+    statCompanies.textContent = String(companies.size);
+    statDomains.textContent = String(domains.size);
 }
 
 // ======================================
@@ -100,7 +144,13 @@ function formatSkillsText(skills) {
 function createDetailBadge(icon, text) {
     const span = document.createElement("span");
     span.className = "detail-item";
-    span.textContent = `${icon} ${text}`;
+
+    const iconSpan = document.createElement("span");
+    iconSpan.setAttribute("aria-hidden", "true");
+    iconSpan.textContent = `${icon} `;
+
+    span.appendChild(iconSpan);
+    span.appendChild(document.createTextNode(text));
     return span;
 }
 
@@ -120,13 +170,14 @@ function displayInternships(data) {
 
         const logo = document.createElement("div");
         logo.className = "company-logo";
+        logo.setAttribute("aria-hidden", "true");
         logo.textContent = internship.company
             ? internship.company.trim().charAt(0).toUpperCase()
             : "I";
 
         const badge = document.createElement("span");
         badge.className = "badge";
-        badge.textContent = "Internship";
+        badge.textContent = internship.domain || "Internship";
 
         cardTop.appendChild(logo);
         cardTop.appendChild(badge);
@@ -146,18 +197,30 @@ function displayInternships(data) {
         // Details
         const detailsDiv = document.createElement("div");
         detailsDiv.className = "card-details";
-        detailsDiv.appendChild(createDetailBadge("📂", internship.domain));
         detailsDiv.appendChild(createDetailBadge("📍", internship.location));
         detailsDiv.appendChild(createDetailBadge("⏳", internship.duration));
         detailsDiv.appendChild(createDetailBadge("💻", formatSkillsText(internship.skills)));
 
-        // Card Bottom (Stipend + Apply Button)
+        // Card Bottom (Stipend + View Details + Apply Button)
         const cardBottom = document.createElement("div");
         cardBottom.className = "card-bottom";
 
         const stipendEl = document.createElement("span");
         stipendEl.className = "stipend";
         stipendEl.textContent = formatStipend(internship.stipend);
+
+        const actionsWrap = document.createElement("div");
+        actionsWrap.className = "card-actions";
+
+        const detailsBtn = document.createElement("button");
+        detailsBtn.type = "button";
+        detailsBtn.className = "details-btn";
+        detailsBtn.dataset.id = String(internship.id);
+        detailsBtn.setAttribute(
+            "aria-label",
+            `View details for ${internship.title} at ${internship.company}`
+        );
+        detailsBtn.textContent = "Details";
 
         const applyBtn = document.createElement("button");
         applyBtn.type = "button";
@@ -169,8 +232,11 @@ function displayInternships(data) {
         );
         applyBtn.textContent = "Apply Now →";
 
+        actionsWrap.appendChild(detailsBtn);
+        actionsWrap.appendChild(applyBtn);
+
         cardBottom.appendChild(stipendEl);
-        cardBottom.appendChild(applyBtn);
+        cardBottom.appendChild(actionsWrap);
 
         card.appendChild(cardTop);
         card.appendChild(titleEl);
@@ -199,10 +265,65 @@ function updatePaginationUI(pagination) {
 }
 
 // ======================================
-// 5. FETCH INTERNSHIPS FROM BACKEND API
+// 5. INTERNSHIP DETAILS MODAL
 // ======================================
 
-async function fetchInternships(page = 1) {
+function openInternshipModal(internship, triggerButton) {
+    if (!internship) return;
+
+    activeModalInternship = internship;
+    lastFocusedElement = triggerButton || document.activeElement;
+
+    modalDomain.textContent = internship.domain;
+    modalTitle.textContent = internship.title;
+    modalCompany.textContent = internship.company;
+    modalDescription.textContent = internship.description;
+
+    modalMeta.innerHTML = "";
+    modalMeta.appendChild(createDetailBadge("📍", internship.location));
+    modalMeta.appendChild(createDetailBadge("⏳", internship.duration));
+    modalMeta.appendChild(createDetailBadge("💰", formatStipend(internship.stipend)));
+
+    modalSkills.innerHTML = "";
+    formatSkillsList(internship.skills).forEach(function (skill) {
+        const tag = document.createElement("span");
+        tag.className = "modal-skill-tag";
+        tag.textContent = skill;
+        modalSkills.appendChild(tag);
+    });
+
+    internshipModal.hidden = false;
+    closeModalBtn.focus();
+}
+
+function closeInternshipModal(restoreFocus = true) {
+    if (internshipModal.hidden) return;
+    internshipModal.hidden = true;
+    activeModalInternship = null;
+
+    if (restoreFocus && lastFocusedElement && typeof lastFocusedElement.focus === "function") {
+        lastFocusedElement.focus();
+    }
+    lastFocusedElement = null;
+}
+
+function selectInternshipForApplication(internshipId) {
+    if (internshipId) {
+        internshipSelect.value = String(internshipId);
+        clearFieldError(internshipSelect, "internshipError");
+    }
+
+    document.getElementById("apply").scrollIntoView({ behavior: "smooth" });
+    setTimeout(function () {
+        applicantName.focus();
+    }, 300);
+}
+
+// ======================================
+// 6. FETCH INTERNSHIPS FROM BACKEND API
+// ======================================
+
+async function fetchInternships(page = 1, shouldScrollToTop = false) {
     showLoadingState();
 
     const params = new URLSearchParams({
@@ -257,11 +378,15 @@ async function fetchInternships(page = 1) {
             displayInternships(records);
             updatePaginationUI(pagination);
         }
+
+        if (shouldScrollToTop) {
+            document.getElementById("internships").scrollIntoView({ behavior: "smooth" });
+        }
     } catch (error) {
         console.error("Failed to fetch internships:", error);
         const friendlyMessage =
             error.name === "TypeError"
-                ? "Cannot connect to http://localhost:5000. Please start the Express backend server and click Try Again."
+                ? `Cannot connect to ${API_BASE_URL.replace(/\/api$/, "")}. Please start the Express backend server and click Try Again.`
                 : error.message;
         showErrorState(friendlyMessage);
     }
@@ -279,6 +404,8 @@ async function loadInternshipDropdownOptions() {
         }
 
         availableInternships = payload.data;
+        updateHeroStats(availableInternships);
+
         internshipSelect.innerHTML = "";
 
         const placeholderOption = document.createElement("option");
@@ -307,7 +434,7 @@ async function loadInternshipDropdownOptions() {
 }
 
 // ======================================
-// 6. CLEAR FILTERS & APPLY BUTTON HANDLER
+// 7. CLEAR FILTERS & CARD BUTTON HANDLERS
 // ======================================
 
 function clearFilters() {
@@ -319,23 +446,80 @@ function clearFilters() {
 }
 
 internshipList.addEventListener("click", function (event) {
-    const button = event.target.closest(".apply-btn");
-    if (!button) return;
-
-    const selectedId = button.dataset.id;
-    if (selectedId) {
-        internshipSelect.value = selectedId;
-        clearFieldError(internshipSelect, "internshipError");
+    const applyButton = event.target.closest(".apply-btn");
+    if (applyButton) {
+        selectInternshipForApplication(applyButton.dataset.id);
+        return;
     }
 
-    document.getElementById("apply").scrollIntoView({ behavior: "smooth" });
-    setTimeout(function () {
-        applicantName.focus();
-    }, 300);
+    const detailsButton = event.target.closest(".details-btn");
+    if (detailsButton) {
+        const internshipId = Number(detailsButton.dataset.id);
+        const match = availableInternships.find((item) => item.id === internshipId);
+        if (match) {
+            openInternshipModal(match, detailsButton);
+        } else {
+            fetch(`${API_BASE_URL}/internships/${internshipId}`)
+                .then((res) => res.json())
+                .then((json) => {
+                    if (json && json.success && json.data) {
+                        openInternshipModal(json.data, detailsButton);
+                    }
+                })
+                .catch((err) => console.error("Modal fetch error:", err));
+        }
+    }
+});
+
+closeModalBtn.addEventListener("click", function () {
+    closeInternshipModal(true);
+});
+
+modalDismissBtn.addEventListener("click", function () {
+    closeInternshipModal(true);
+});
+
+modalApplyBtn.addEventListener("click", function () {
+    const targetId = activeModalInternship ? activeModalInternship.id : null;
+    closeInternshipModal(false);
+    selectInternshipForApplication(targetId);
+});
+
+internshipModal.addEventListener("click", function (event) {
+    if (event.target === internshipModal) {
+        closeInternshipModal(true);
+    }
+});
+
+document.addEventListener("keydown", function (event) {
+    if (internshipModal.hidden) return;
+
+    if (event.key === "Escape") {
+        closeInternshipModal(true);
+        return;
+    }
+
+    if (event.key === "Tab") {
+        const focusable = internshipModal.querySelectorAll(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+
+        const firstEl = focusable[0];
+        const lastEl = focusable[focusable.length - 1];
+
+        if (event.shiftKey && document.activeElement === firstEl) {
+            event.preventDefault();
+            lastEl.focus();
+        } else if (!event.shiftKey && document.activeElement === lastEl) {
+            event.preventDefault();
+            firstEl.focus();
+        }
+    }
 });
 
 // ======================================
-// 7. APPLICATION FORM VALIDATION & SUBMIT
+// 8. APPLICATION FORM VALIDATION & SUBMIT
 // ======================================
 
 function setFieldError(inputEl, errorElId, message) {
@@ -433,15 +617,21 @@ function validateSkillsField() {
 }
 
 function validateAllFormFields() {
-    const checks = [
-        validateInternshipField(),
-        validateNameField(),
-        validateEmailField(),
-        validatePhoneField(),
-        validateEducationField(),
-        validateSkillsField()
+    const validators = [
+        { el: internshipSelect, valid: validateInternshipField() },
+        { el: applicantName, valid: validateNameField() },
+        { el: applicantEmail, valid: validateEmailField() },
+        { el: applicantPhone, valid: validatePhoneField() },
+        { el: applicantEducation, valid: validateEducationField() },
+        { el: applicantSkills, valid: validateSkillsField() }
     ];
-    return checks.every(Boolean);
+
+    const firstInvalid = validators.find((item) => !item.valid);
+    if (firstInvalid) {
+        firstInvalid.el.focus();
+        return false;
+    }
+    return true;
 }
 
 function hideFormFeedback() {
@@ -517,7 +707,7 @@ applicationForm.addEventListener("submit", async function (event) {
         console.error("Application submission error:", error);
         const friendlyMessage =
             error.name === "TypeError"
-                ? "Cannot connect to http://localhost:5000. Please make sure the backend server is running."
+                ? `Cannot connect to ${API_BASE_URL.replace(/\/api$/, "")}. Please make sure the backend server is running.`
                 : error.message;
         formError.textContent = friendlyMessage;
         formError.hidden = false;
@@ -539,7 +729,7 @@ resetFormBtn.addEventListener("click", function () {
 });
 
 // ======================================
-// 8. FILTER, PAGINATION & RETRY LISTENERS
+// 9. FILTER, PAGINATION & RETRY LISTENERS
 // ======================================
 
 searchInput.addEventListener("input", function () {
@@ -570,18 +760,18 @@ retryBtn.addEventListener("click", function () {
 
 prevPageBtn.addEventListener("click", function () {
     if (currentPage > 1) {
-        fetchInternships(currentPage - 1);
+        fetchInternships(currentPage - 1, true);
     }
 });
 
 nextPageBtn.addEventListener("click", function () {
     if (currentPage < totalPages) {
-        fetchInternships(currentPage + 1);
+        fetchInternships(currentPage + 1, true);
     }
 });
 
 // ======================================
-// 9. INITIAL WEBSITE LOAD
+// 10. INITIAL WEBSITE LOAD
 // ======================================
 
 fetchInternships(1);

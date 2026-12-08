@@ -4,6 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta
+        name="description"
+        content="InternHub is a responsive internship portal where students can search, filter, view details, and apply directly for verified internship opportunities."
+    >
 
     <title>InternHub | Internship Board</title>
 
@@ -12,12 +16,14 @@
 
 <body>
 
+    <a href="#mainContent" class="skip-link">Skip to main content</a>
+
     <!-- Navigation Bar -->
     <header class="navbar">
-        <div class="logo">
-            <span class="logo-icon">I</span>
-            InternHub
-        </div>
+        <a href="#home" class="logo" aria-label="InternHub Home">
+            <span class="logo-icon" aria-hidden="true">I</span>
+            <span>InternHub</span>
+        </a>
 
         <nav aria-label="Main navigation">
             <a href="#home">Home</a>
@@ -29,81 +35,89 @@
         <a href="#internships" class="nav-btn">Explore Jobs</a>
     </header>
 
-    <!-- Hero Section -->
-    <main id="home">
+    <!-- Main Content -->
+    <main id="mainContent">
 
-        <section class="hero">
+        <!-- Hero Section -->
+        <section class="hero" id="home" aria-labelledby="heroHeading">
 
             <div class="hero-content">
 
                 <span class="tag">YOUR CAREER STARTS HERE</span>
 
-                <h1>
+                <h1 id="heroHeading">
                     Find Your Dream
                     <span>Internship</span>
                 </h1>
 
                 <p>
-                    Discover exciting internship opportunities,
-                    develop your skills and take the first step
-                    towards your dream career.
+                    Discover curated internship opportunities across top tech and
+                    business domains, compare stipends, and apply in minutes.
                 </p>
 
-                <a href="#internships" class="primary-btn">
-                    Explore Internships →
-                </a>
+                <div class="hero-actions">
+                    <a href="#internships" class="primary-btn">
+                        Explore Internships →
+                    </a>
+                    <a href="#apply" class="outline-btn">
+                        Apply Directly
+                    </a>
+                </div>
 
-                <div class="hero-stats">
-                    <div>
-                        <h3>500+</h3>
-                        <p>Opportunities</p>
+                <div class="hero-stats" aria-label="Live internship board statistics">
+                    <div class="stat-item">
+                        <h3 id="statOpportunities">--</h3>
+                        <p>Live Opportunities</p>
                     </div>
 
-                    <div>
-                        <h3>100+</h3>
-                        <p>Companies</p>
+                    <div class="stat-item">
+                        <h3 id="statCompanies">--</h3>
+                        <p>Hiring Companies</p>
                     </div>
 
-                    <div>
-                        <h3>20+</h3>
-                        <p>Domains</p>
+                    <div class="stat-item">
+                        <h3 id="statDomains">--</h3>
+                        <p>Career Domains</p>
                     </div>
                 </div>
 
             </div>
 
-            <div class="hero-image">
-                <div class="floating-card">
-                    <span>🎯</span>
-                    <div>
-                        <h4>Career Opportunities</h4>
-                        <p>Build your future today</p>
-                    </div>
+            <div class="hero-visual">
+                <div class="hero-image">
+                    <img
+                        class="hero-illustration-img"
+                        src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 260' fill='none'%3E%3Crect x='24' y='28' width='272' height='190' rx='22' fill='%23ffffff' stroke='%23c7d7fe' stroke-width='2'/%3E%3Crect x='46' y='52' width='112' height='16' rx='8' fill='%232463eb'/%3E%3Crect x='46' y='80' width='200' height='12' rx='6' fill='%23cbd5e1'/%3E%3Crect x='46' y='102' width='168' height='12' rx='6' fill='%23e2e8f0'/%3E%3Crect x='46' y='132' width='68' height='26' rx='8' fill='%23e0e7ff'/%3E%3Crect x='124' y='132' width='68' height='26' rx='8' fill='%23dcfce7'/%3E%3Crect x='202' y='132' width='68' height='26' rx='8' fill='%23fef3c7'/%3E%3Crect x='46' y='174' width='110' height='24' rx='8' fill='%232463eb'/%3E%3Ccircle cx='252' cy='60' r='18' fill='%23eff6ff' stroke='%232463eb' stroke-width='2'/%3E%3Cpath d='M245 60l5 5 10-10' stroke='%232463eb' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+                        alt="Illustration of an InternHub internship listing card with verified skill badges and apply button"
+                    >
                 </div>
 
-                <div class="hero-illustration">
-                    💼
+                <div class="floating-card">
+                    <span class="floating-icon" aria-hidden="true">🎯</span>
+                    <div>
+                        <h4>Verified Listings</h4>
+                        <p>Live API &amp; instant application</p>
+                    </div>
                 </div>
             </div>
 
         </section>
 
         <!-- Internship Section -->
-        <section class="internship-section" id="internships">
+        <section class="internship-section" id="internships" aria-labelledby="internshipsHeading">
 
             <div class="section-heading">
                 <span class="tag">OPPORTUNITIES</span>
 
-                <h2>Explore Internships</h2>
+                <h2 id="internshipsHeading">Explore Internships</h2>
 
                 <p>
-                    Find the right opportunity to learn,
-                    grow and build your career.
+                    Search by title, company, or skill and filter by domain or location.
                 </p>
             </div>
 
             <!-- Search and Filter -->
-            <div class="filter-container">
+            <div class="filter-container" role="search" aria-label="Filter internships">
 
                 <div class="search-box">
                     <label for="searchInput">Search internships</label>
@@ -112,6 +126,7 @@
                         type="search"
                         id="searchInput"
                         placeholder="Search by title, company or skill..."
+                        autocomplete="off"
                     >
                 </div>
 
@@ -178,19 +193,18 @@
             </div>
 
             <!-- Pagination Controls -->
-            <div id="paginationControls" class="pagination-controls" hidden>
+            <nav id="paginationControls" class="pagination-controls" aria-label="Internship pagination" hidden>
                 <button type="button" id="prevPageBtn" class="page-btn">← Previous</button>
                 <span id="pageInfo" class="page-info">Page 1 of 1</span>
                 <button type="button" id="nextPageBtn" class="page-btn">Next →</button>
-            </div>
+            </nav>
 
             <!-- Empty State -->
             <div id="emptyState" class="message-box" hidden>
-                <div class="message-icon">🔍</div>
+                <div class="message-icon" aria-hidden="true">🔍</div>
                 <h3>No Internships Found</h3>
                 <p>
-                    Try changing your search or selecting
-                    another domain.
+                    Try changing your search or selecting another domain or location.
                 </p>
 
                 <button type="button" id="resetBtn">
@@ -200,7 +214,7 @@
 
             <!-- Error State -->
             <div id="errorState" class="message-box error-box" role="alert" hidden>
-                <div class="message-icon">⚠️</div>
+                <div class="message-icon" aria-hidden="true">⚠️</div>
                 <h3>Something Went Wrong</h3>
                 <p id="errorMessage">Unable to display internship information.</p>
 
@@ -212,12 +226,12 @@
         </section>
 
         <!-- Internship Application Section -->
-        <section class="application-section" id="apply">
+        <section class="application-section" id="apply" aria-labelledby="applyHeading">
 
             <div class="section-heading">
                 <span class="tag">APPLY NOW</span>
 
-                <h2>Internship Application Form</h2>
+                <h2 id="applyHeading">Internship Application Form</h2>
 
                 <p>
                     Select an internship below and submit your details to apply directly.
@@ -234,7 +248,7 @@
                     <div class="form-grid">
 
                         <div class="form-group form-group-full">
-                            <label for="internshipSelect">Select Internship *</label>
+                            <label for="internshipSelect">Select Internship <span aria-hidden="true">*</span></label>
                             <select id="internshipSelect" name="internship_id" aria-describedby="internshipError" required>
                                 <option value="">-- Loading available internships --</option>
                             </select>
@@ -242,7 +256,7 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="applicantName">Full Name *</label>
+                            <label for="applicantName">Full Name <span aria-hidden="true">*</span></label>
                             <input
                                 type="text"
                                 id="applicantName"
@@ -256,7 +270,7 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="applicantEmail">Email Address *</label>
+                            <label for="applicantEmail">Email Address <span aria-hidden="true">*</span></label>
                             <input
                                 type="email"
                                 id="applicantEmail"
@@ -270,7 +284,7 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="applicantPhone">Phone Number *</label>
+                            <label for="applicantPhone">Phone Number <span aria-hidden="true">*</span></label>
                             <input
                                 type="tel"
                                 id="applicantPhone"
@@ -284,7 +298,7 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="applicantEducation">Education *</label>
+                            <label for="applicantEducation">Education <span aria-hidden="true">*</span></label>
                             <input
                                 type="text"
                                 id="applicantEducation"
@@ -297,7 +311,7 @@
                         </div>
 
                         <div class="form-group form-group-full">
-                            <label for="applicantSkills">Skills (comma-separated) *</label>
+                            <label for="applicantSkills">Skills (comma-separated) <span aria-hidden="true">*</span></label>
                             <input
                                 type="text"
                                 id="applicantSkills"
@@ -327,44 +341,78 @@
         </section>
 
         <!-- About Section -->
-        <section class="about-section" id="about">
+        <section class="about-section" id="about" aria-labelledby="aboutHeading">
 
             <div>
                 <span class="tag">ABOUT INTERNHUB</span>
 
-                <h2>Start Learning. Start Growing.</h2>
+                <h2 id="aboutHeading">Start Learning. Start Growing.</h2>
 
                 <p>
                     InternHub helps students discover internship
                     opportunities across different industries.
-                    Our platform makes searching and filtering
-                    opportunities simple and accessible.
+                    Our platform makes searching, comparing, and applying
+                    for opportunities simple and accessible.
                 </p>
             </div>
 
             <div class="about-cards">
                 <div class="about-card">
-                    <span>🚀</span>
+                    <span aria-hidden="true">🚀</span>
                     <h3>Learn Skills</h3>
-                    <p>Gain practical experience.</p>
+                    <p>Gain practical industry experience.</p>
                 </div>
 
                 <div class="about-card">
-                    <span>🌟</span>
+                    <span aria-hidden="true">🌟</span>
                     <h3>Build Career</h3>
-                    <p>Explore professional opportunities.</p>
+                    <p>Explore verified professional roles.</p>
                 </div>
 
                 <div class="about-card">
-                    <span>💡</span>
+                    <span aria-hidden="true">💡</span>
                     <h3>Grow Yourself</h3>
-                    <p>Improve your knowledge.</p>
+                    <p>Turn knowledge into real projects.</p>
                 </div>
             </div>
 
         </section>
 
     </main>
+
+    <!-- Accessible Internship Quick-View Modal -->
+    <div id="internshipModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <span id="modalDomain" class="badge">Domain</span>
+                    <h2 id="modalTitle">Internship Title</h2>
+                    <p id="modalCompany" class="company-name">Company</p>
+                </div>
+                <button type="button" id="closeModalBtn" class="modal-close-btn" aria-label="Close internship details">
+                    ✕
+                </button>
+            </div>
+
+            <p id="modalDescription" class="modal-description"></p>
+
+            <div id="modalMeta" class="modal-meta"></div>
+
+            <div class="modal-skills-wrap">
+                <h3>Required Skills</h3>
+                <div id="modalSkills" class="modal-skills"></div>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" id="modalApplyBtn" class="submit-btn">
+                    Apply for This Role →
+                </button>
+                <button type="button" id="modalDismissBtn" class="secondary-btn">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- Footer -->
     <footer>

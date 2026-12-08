@@ -57,7 +57,9 @@ function errorHandler(err, req, res, next) {
 
   // Handle SQLite constraint or database errors safely
   if (err && typeof err.code === 'string' && err.code.startsWith('SQLITE_')) {
-    console.error('Database error:', err.code, err.message);
+    console.error(
+      `[${new Date().toISOString()}] Database error on ${req.method} ${req.originalUrl}: ${err.code}`
+    );
 
     if (err.code === 'SQLITE_CONSTRAINT_CHECK' || err.code === 'SQLITE_CONSTRAINT_NOTNULL') {
       return res.status(400).json({
@@ -72,8 +74,11 @@ function errorHandler(err, req, res, next) {
     });
   }
 
-  // Log unexpected internal errors on the server only
-  console.error('Unhandled server error:', err);
+  // Log unexpected internal errors on the server only (never expose stack trace to client)
+  console.error(
+    `[${new Date().toISOString()}] Unhandled server error on ${req.method} ${req.originalUrl}:`,
+    err.message
+  );
 
   return res.status(500).json({
     success: false,
