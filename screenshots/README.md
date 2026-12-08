@@ -8,5 +8,5 @@ Place screenshots and video evidence for your final Capstone submission in this 
 - `04-application-success.png` – Validated application form submission with green Reference ID banner
 - `05-health-and-logs.png` – Terminal showing `npm run seed`, server startup, and request latency logs
 - `06-postman-tests.png` – Postman collection execution results (`200`, `201`, `400`, `404`)
-- `07-automated-test-run.png` – Terminal output of `npm.cmd test` (`11/11` automated tests passing)
+- `07-automated-test-run.png` – Terminal output of `npm.cmd test` (`12/12` automated tests passing)
 
